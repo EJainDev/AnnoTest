@@ -26,6 +26,9 @@ The runner discovers annotated methods at compile time. It supports named and di
 suites/tests, per-test and suite hooks, value and template parameterization, fatal assertions,
 nonfatal expectations, exception checks, process death checks, and XML reports.
 
+Try the [starter project](examples/starter/), follow the [JUnit and GoogleTest migration guide](docs/source/project/migration.rst),
+or check [compatibility and known gaps](docs/source/project/compatibility.rst).
+
 ## Requirements
 
 AnnoTest implements Linux, macOS, and native Windows backends. Use **GCC 16 or
@@ -36,8 +39,10 @@ Source builds support Linux, macOS, and Windows.
 - CMake minimum: 4.3.3. The experimental `import std` setting is version-sensitive.
 - C++ standard: 26, with `-freflection` propagated by the library target.
 - Python 3 is required only when `BUILD_TESTS=ON`.
-- StructuralTuple and SerialXML are found as installed packages or fetched at pinned
-  commits during configuration. Fetching requires Git and network access.
+- CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d)
+  and [SerialXML v1.0.4](https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4)
+  at fixed commits. The first configuration needs Git and network access unless
+  you supply [local source trees](docs/source/installation.rst).
 - macOS uses Homebrew GCC; Apple Clang does not provide the required reflection support.
 - Windows uses MSYS2 UCRT64 GCC and produces native `.exe` files. MSVC is not a
   supported compiler for these C++26 features.
@@ -221,6 +226,8 @@ must remain safe even with invalid input. See the contract example for safe case
 | `--tag TAG`, `--exclude-tag TAG` | Include or exclude tagged cases; repeatable |
 | `--jobs N` | Run up to N subprocesses concurrently |
 | `--timeout SECONDS` | Set a hard per-case subprocess deadline |
+| `--capture` | Capture stdout and stderr for each in-process test |
+| `--no-capture` | Stream in-process output even with reports or listeners |
 | `--xml-output FILE` | Write a suite XML report, overwriting the file |
 | `--json-output FILE` | Write a JSON report, overwriting the file |
 
@@ -236,41 +243,30 @@ JSON reports use schema version 1 and include tags, formatted parameters, and
 structured failure locations. See the command-line reference for downloadable schemas.
 XML preserves valid Unicode; forbidden control bytes and malformed UTF-8 appear as
 visible `\xNN` escapes. Runtime capture and console diagnostics retain the original bytes.
-Test output is captured even without a report file. Skipped tests have individual
+Ordinary runs stream test output directly. Use `--capture` to suppress it.
+Requesting XML or JSON or starting with a registered listener enables capture
+unless you pass `--no-capture`. Isolated workers always capture output.
+Skipped tests have individual
 `<testcase><skipped message="…"/></testcase>` entries in XML. Output capture is
 process-wide. Use `--jobs N` for concurrent subprocess execution; concurrent or
 recursive in-process runner calls are rejected.
 
-## Compilation benchmarks
+## Console runtime benchmarks
 
-AnnoTest compiled faster than GoogleTest in all 24 measured comparisons below.
-These are **test-file compilation times in seconds**, excluding linking and test
-execution, with framework libraries and modules already built. Each value is the
-median of five paired compiler invocations with compiler caches bypassed.
+With 240 cases per executable, AnnoTest finished sooner than GoogleTest 1.18.0
+in **1,386 of 1,440 paired runs**. Each time below is the median of 480
+Release launches across two CPU cores, including startup and shutdown.
 
-Measured on 2026-10-16 using GCC 16.2.0, CMake 4.4.3, GNU C++26, and installed
-GoogleTest 1.15.0 in the development container. Debug uses `-g` and default
-`-O0`; Release uses `-O3 -DNDEBUG`. Matching workloads use fresh fixtures,
-setup/cleanup, and integer equality checks. All expected test bodies are verified.
+| Workload | AnnoTest | GoogleTest | Time saved vs GoogleTest |
+|---|---:|---:|---:|
+| Regular | 2.003 ms | 2.417 ms | 17.1% |
+| Parameterized | 2.085 ms | 2.500 ms | 16.6% |
+| 1 MiB output per case | 11.129 ms | 11.578 ms | 3.9% |
 
-| Workload | Cases | Debug AnnoTest (s) | Debug GoogleTest (s) | Release AnnoTest (s) | Release GoogleTest (s) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Regular | 1 | 1.739 | 2.158 | 1.352 | 2.080 |
-| Regular | 24 | 2.111 | 2.384 | 2.350 | 3.100 |
-| Regular | 72 | 2.460 | 3.083 | 2.872 | 5.476 |
-| Regular | 240 | 3.489 | 5.079 | 4.780 | 14.371 |
-| Value parameters | 1 | 1.880 | 2.766 | 1.603 | 3.256 |
-| Value parameters | 24 | 2.412 | 3.337 | 2.628 | 4.906 |
-| Value parameters | 72 | 2.489 | 3.388 | 2.755 | 4.922 |
-| Value parameters | 240 | 3.000 | 3.613 | 3.260 | 5.132 |
-| 1 MiB output per case | 1 | 1.699 | 2.112 | 1.399 | 2.074 |
-| 1 MiB output per case | 24 | 2.190 | 2.422 | 2.567 | 3.218 |
-| 1 MiB output per case | 72 | 2.637 | 3.178 | 3.538 | 5.589 |
-| 1 MiB output per case | 240 | 3.827 | 5.253 | 5.886 | 14.559 |
-
-See the [benchmark guide and sources](benchmarks/) for reproduction commands and
-the [performance documentation](docs/source/performance.rst) for measurement scope
-and separate clean-build results. Results apply to these workloads and configuration.
+Both frameworks wrote directly to `/dev/null`. The output workload wrote
+240 MiB per launch. Terminal rendering, `--capture`, and report generation
+can change these timings. See the [benchmark guide](benchmarks/) for build commands and
+the [performance documentation](docs/source/performance.rst) for the timing method.
 
 ## CMake integration
 
@@ -333,8 +329,8 @@ cmake --build build/install --parallel 2
 cmake --install build/install --prefix "$PWD/install"
 ```
 
-Fetched dependencies are installed into the same prefix. If dependencies were found
-as preinstalled packages instead, their prefixes must also be available to the consumer.
+Both dependencies are installed into the same prefix. Keep the three packages
+together when relocating the installation.
 The installed contract handler is available as `<annotest_contract.h>`.
 
 In the consumer CMake project above, replace `add_subdirectory` with

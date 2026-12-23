@@ -20,8 +20,9 @@ def main():
     parser.add_argument('--cmake', default='cmake')
     parser.add_argument('--config', default='Release')
     args = parser.parse_args()
-    if not re.fullmatch(r'v[0-9][0-9A-Za-z.+_-]*', args.tag):
-        parser.error('--tag must be a version tag such as v0.2.0')
+    tag = re.fullmatch(r'v([0-9]+\.[0-9]+\.[0-9]+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?', args.tag)
+    if not tag:
+        parser.error('--tag must be a version tag such as v1.2.3 or v1.2.3-rc.1')
     os_name = {'linux': 'linux', 'darwin': 'macos', 'win32': 'windows'}.get(sys.platform)
     machine = platform.machine().lower()
     architecture = {'amd64': 'x86_64', 'x86_64': 'x86_64', 'arm64': 'arm64',
@@ -30,8 +31,13 @@ def main():
         parser.error(f'Archive platform {args.platform} does not match native host {os_name}-{machine}')
     source = Path(__file__).resolve().parents[1]
     build = args.build_dir.resolve()
-    if not (build / 'CMakeCache.txt').is_file():
+    cache = build / 'CMakeCache.txt'
+    if not cache.is_file():
         parser.error('--build-dir must contain a configured native CMake build')
+    version = re.search(r'^CMAKE_PROJECT_VERSION:STATIC=(.+)$', cache.read_text(), re.MULTILINE)
+    if not version or version[1] != tag[1]:
+        parser.error(f'{args.tag} does not match the configured CMake project version'
+                     f' ({version[1] if version else "missing"})')
     output = args.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='annotest-package-', dir=output) as scratch:

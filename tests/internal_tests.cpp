@@ -34,7 +34,7 @@ struct BasicDiscovery : BasicDiscoveryParent {
   [[= test{.disabled = true, .repetitions = 3}]] void second(test_context&) {}
   [[= test{}]] static void third() {}
 };
-static_assert(has_basic_annotations(^^BasicDiscovery));
+static_assert(basic_annotations<^^BasicDiscovery>.has_value());
 static_assert([] {
   constexpr auto basic = get_tests<^^BasicDiscovery>();
   constexpr auto extended = get_extended_tests<^^BasicDiscovery>();
@@ -137,7 +137,10 @@ extern "C++" int main(int argc, char** argv) {
                               {.location = std::pair{std::string("path\x01"), std::size_t(7)},
                                .message = bytes,
                                .stacktrace = std::nullopt}});
-    const auto serialized = xml_report();
+    // The runner serializes a report snapshot, separate from the live suite log.
+    auto report = suite_log;
+    const auto serialized = xml_report(report);
+    require(report.testcases.back().failures.back().cdata.sanitize_xml);
     const bool unchanged =
         suite_log.name == bytes && suite_log.timestamp == bytes && suite_log.file == source_path &&
         entry.name == bytes && entry.test_class == bytes && entry.sysout == bytes &&

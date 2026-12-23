@@ -26,10 +26,16 @@ ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
 Use the native setup instructions in [README.md](README.md) for macOS and Windows.
-The Build workflow can also be run manually on the exact candidate commit before
-creating a release tag. Require the Linux build, installation checks, coverage,
-documentation checks, and test-file compilation benchmarks to pass. Changes to platform backends also require
-native testing on the affected platforms.
+
+To check the published JSON schemas, use a Python environment with
+`jsonschema==4.23.0` and run the checker against the newly built test executable.
+It validates both discovery output and test results, including failed and skipped cases.
+
+```bash
+python3 tests/check_json_schemas.py build/tests/FeatureTests
+```
+
+Test platform backend changes natively on the affected platforms.
 
 ## Coding Standards
 

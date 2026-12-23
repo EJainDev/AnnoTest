@@ -1,0 +1,4 @@
+Workload,AnnoTest (ms),GoogleTest (ms),Time saved vs GoogleTest,AnnoTest wins vs GoogleTest
+Regular,2.003,2.417,17.1%,458/480
+Parameterized,2.085,2.500,16.6%,465/480
+1 MiB output per case,11.129,11.578,3.9%,463/480

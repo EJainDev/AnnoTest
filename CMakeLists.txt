@@ -11,7 +11,7 @@ set(CMAKE_CXX_MODULE_STD 1)
 
 project(
   AnnoTest
-  VERSION 0.2.0
+  VERSION 1.0.0
   LANGUAGES CXX)
 
 # CMake 4.3 builds one shared std BMI and does not inherit target options.
@@ -39,12 +39,11 @@ option(BUILD_BENCHMARKS "Build compile-time comparisons against GoogleTest" OFF)
 # These dependencies use the same option names. Scope their optional targets so
 # fetching libraries does not alter AnnoTest's build choices.
 block(SCOPE_FOR VARIABLES)
-set(BUILD_TESTS OFF)
-set(BUILD_EXAMPLES OFF)
-set(BUILD_BENCHMARKS OFF)
+  set(BUILD_TESTS OFF)
+  set(BUILD_EXAMPLES OFF)
+  set(BUILD_BENCHMARKS OFF)
 
-find_package(StructuralTuple QUIET)
-if(NOT StructuralTuple_FOUND)
+  # Build the tested sources even when a different release is installed.
   FetchContent_Declare(
     structural_tuple
     GIT_REPOSITORY https://github.com/EJainDev/StructuralTuple.git
@@ -54,16 +53,12 @@ if(NOT StructuralTuple_FOUND)
   if(NOT TARGET structural_tuple::structural_tuple)
     add_library(structural_tuple::structural_tuple ALIAS structural_tuple)
   endif()
-endif()
-
-find_package(SerialXML QUIET)
-if(NOT SerialXML_FOUND)
+  # SerialXML v1.0.4 still advertises 1.0.3 in its CMake package.
   FetchContent_Declare(
     serial_xml
     GIT_REPOSITORY https://github.com/EJainDev/SerialXML.git
-    GIT_TAG 9de4d3a13756df6033a3820470761f4ba5c41380)
+    GIT_TAG 9c008ea2140356870b86b9b29d5cacf106844fb9)
   FetchContent_MakeAvailable(serial_xml)
-endif()
 
 endblock()
 
@@ -115,6 +110,9 @@ target_sources(
          "${CMAKE_CURRENT_SOURCE_DIR}/include"
          FILES
          "${CMAKE_CURRENT_SOURCE_DIR}/include/sources.cxx"
+         "${CMAKE_CURRENT_SOURCE_DIR}/include/matcher_core.cxx"
+         "${CMAKE_CURRENT_SOURCE_DIR}/include/collection_matchers.cxx"
+         "${CMAKE_CURRENT_SOURCE_DIR}/include/value_matchers.cxx"
          "${CMAKE_CURRENT_SOURCE_DIR}/include/matchers.cxx"
          "${CMAKE_CURRENT_SOURCE_DIR}/include/diagnostics.cxx"
          "${CMAKE_CURRENT_SOURCE_DIR}/include/structs.cxx"
@@ -129,6 +127,9 @@ target_sources(
          "${CMAKE_CURRENT_SOURCE_DIR}/include/logger.cxx")
 target_sources(
   annotest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include/runner.cxx"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/registration.cxx"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/execution.cxx"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/options.cxx"
                    "${CMAKE_CURRENT_SOURCE_DIR}/include/platform.cpp")
 target_include_directories(
   annotest PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -202,6 +203,8 @@ install(
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/DiscoverTests.cmake
               ${CMAKE_CURRENT_SOURCE_DIR}/cmake/DiscoverTestsRunner.cmake
         DESTINATION "${ANNOTEST_INSTALL_CMAKEDIR}")
+
+install(DIRECTORY include/detail DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/annotest)
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/include/annotest_contract.h"
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")

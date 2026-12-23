@@ -94,6 +94,72 @@ struct ResultObserver : test_listener {
   }
 };
 struct FeatureTests {
+  [[= test{}]] void assertion_boundaries() {
+    int evaluations = 0;
+    bool continued = false;
+    auto failures = capture_failures([&] {
+      expect_equal(0, ++evaluations);
+      expect_that(++evaluations, eq(0));
+      assert_that(++evaluations, eq(0));
+      continued = true;
+    });
+    assert_false(continued);
+    assert_equal(3, evaluations);
+    assert_equal(3u, failures.size());
+    assert_equal(failure_types::expectation, failures[0].type);
+    assert_equal(failure_types::expectation, failures[1].type);
+    assert_equal(failure_types::assertion, failures[2].type);
+    assert_false(has_failure());
+  }
+
+  [[= test{}]] void matcher_truth_tables() {
+    auto check = [](auto matcher, const auto& accepted, const auto& rejected) {
+      assert_that(accepted, matcher);
+      auto failures = capture_failures([&] { expect_that(rejected, matcher); });
+      assert_equal(1u, failures.size());
+      assert_equal(failure_types::expectation, failures.front().type);
+    };
+    check(ne(2), 1, 2);
+    check(ge(2), 2, 1);
+    check(le(2), 2, 3);
+    check(is_true(), true, false);
+    check(is_false(), false, true);
+    int value = 1;
+    int* empty = nullptr;
+    check(is_null(), empty, &value);
+    check(not_null(), &value, empty);
+    check(is_nan(), std::numeric_limits<double>::quiet_NaN(),
+          std::numeric_limits<double>::infinity());
+    check(negate(eq(0)), -1, 0);
+    check(size_is(eq(0u)), std::vector<int>{}, std::vector{0});
+    struct Record { int count; };
+    check(field(&Record::count, gt(0)), Record{1}, Record{0});
+    int calls = 0;
+    check(satisfies([&](int n) { ++calls; return n % 2 == 0; }, "even"), 0, -1);
+    assert_equal(2, calls);
+  }
+
+  [[= test{}]] void matcher_boundaries() {
+    // Overlapping predicates require distinct elements, even with duplicates.
+    auto multiset = unordered_elements_are(gt(0), eq(1), eq(1));
+    for (auto values : {std::vector{1, 1, 2}, std::vector{1, 2, 1}, std::vector{2, 1, 1}})
+      assert_that(values, multiset);
+    assert_false(multiset(std::vector{1, 2, 2}).matched);
+    assert_false(multiset(std::vector{1, 1, 0}).matched);
+
+    for (double start : {-1.0, 1.0}) {
+      for (double direction : {-2.0, 2.0}) {
+        auto next = std::nextafter(start, direction);
+        assert_that(next, ulp_near(start, 1));
+        assert_false(ulp_near(start, 1)(std::nextafter(next, direction)).matched);
+      }
+    }
+    assert_that(-0.0, ulp_near(0.0, 0));
+    assert_false(ulp_near(0.0)(std::numeric_limits<double>::quiet_NaN()).matched);
+    assert_that(1.25, near(1.0, 0.25));
+    assert_false(near(1.0, 0.25)(std::nextafter(1.25, 2.0)).matched);
+  }
+
   [[= test{}]] void all_thread_capture() {
     auto failures = capture_failures(
         [] {
@@ -327,6 +393,29 @@ int main(int argc, char** argv) {
   if (mode == "runtime-constructors") return run_tests<RuntimeConstructorCases>(argc, argv);
   if (mode == "annotated-typed") return run_tests<AnnotatedTypedSuite<>>(argc, argv);
   if (mode == "typed") return run_tests<TypedSuite<int>, TypedSuite<double>>(argc, argv);
+  if (mode == "repeat-fail-fast") {
+    struct RepeatLimit {
+      [[= test{.repetitions = 1000000}]] void until_failure() {
+        assert_true(current_test().repetition < 3);
+      }
+    };
+    return run_tests<RepeatLimit>(argc, argv);
+  }
+  if (mode == "late-listener") {
+    struct LateObserver : test_listener {
+      void on_run_end(std::span<const test_result> results) override {
+        for (const auto& result : results)
+          std::println("seen {}.{} {} {}", result.suite, result.name,
+                       result.properties.at(0).second, result.line > 0 && !result.file.empty());
+      }
+    };
+    register_test("First", "pass", [] {});
+    register_test("Second", "pass", [] {});
+    register_test("Second", "attach", [] {
+      if (current_test().repetition == 0) add_listener(std::make_shared<LateObserver>());
+    });
+    return run_registered_tests(argc, argv);
+  }
   if (mode == "registered-move-only") {
     register_test("Registered", "plain",
                   [value = std::make_unique<int>(3)] { assert_equal(3, *value); });

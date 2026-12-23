@@ -138,7 +138,7 @@ def main():
                         measure([str(build / "benchmarks" / target)], build)
                         for _ in range(args.runtime_repetitions)])
                     result["payload_bytes"] = count * 1024 * 1024 if workload == "output" else 0
-                    result["output_capture"] = framework == "annotest"
+                    result["output_capture"] = False
                     record["frameworks"][framework] = result
             anno = record["frameworks"]["annotest"]["warm_compile"]["median_wall_seconds"]
             gtest = record["frameworks"]["gtest"]["warm_compile"]["median_wall_seconds"]

@@ -15,8 +15,8 @@ Before starting
 
 Use the toolchain from :doc:`/installation`: GCC 16 or newer with C++26 reflection,
 CMake 4.3.3 or newer, and Ninja. The commands below start in an AnnoTest source
-checkout. Git and network access are needed if dependency packages are not
-already available. On Windows, use UCRT64 and append ``.exe`` when running binaries.
+checkout. The first configuration fetches pinned dependencies with Git.
+On Windows, use UCRT64 and append ``.exe`` when running binaries.
 
 Create a project directory inside the checkout:
 

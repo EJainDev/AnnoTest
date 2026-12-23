@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 195" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="wave">
+      <stop stop-color="#008dff"/><stop offset=".24" stop-color="#7446fd"/><stop offset=".52" stop-color="#079fff"/><stop offset=".79" stop-color="#7a38ec"/><stop offset="1" stop-color="#0d94ff"/>
+    </linearGradient>
+    <path id="a" d="M-5 42C245 25 315 245 574 157S912 25 1140 99Q1320 157 1510 27"/>
+    <path id="b" d="M-5 85C185 5 320 221 605 130S1070 226 1510 108"/>
+  </defs>
+  <g stroke="url(#wave)" stroke-width=".85">
+    <g opacity=".32">
+      <use href="#a" y="-21"/><use href="#a" y="-13"/><use href="#a" y="-6"/>
+      <use href="#a" y="9"/><use href="#a" y="20"/>
+      <use href="#b" y="7"/><use href="#b" y="17"/><use href="#b" y="29"/>
+      <path d="M0 123C275 34 414 167 610 160S1055 110 1500 20"/>
+    </g>
+    <use href="#a"/><use href="#b"/>
+    <path d="M0 69C345 179 433 50 640 149S1230 153 1500 5" opacity=".8"/>
+  </g>
+  <circle cx="574" cy="157" r="3.5" fill="#00b4ff"/><circle cx="1140" cy="99" r="3" fill="#824aff"/>
+  <circle cx="605" cy="130" r="2.5" fill="#009fff"/>
+</svg>

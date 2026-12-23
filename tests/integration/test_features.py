@@ -20,6 +20,12 @@ class FeatureTests(RunnerTest):
             self.assertEqual(result.returncode,code,result.stdout+result.stderr)
             root = ET.parse(xml).getroot()
             return result,root,root.findall('.//testcase')
+    def test_mixed_literal_and_wildcard_filters(self):
+        _,_,cases=self.invoke(options=[
+            '--filter','FeatureTests.passing','--filter','FeatureTests.pass*',
+            '--filter','FeatureTests.detail?','--filter','FeatureTests.skip_case',
+            '--exclude','FeatureTests.details','--exclude','*.skip_*'])
+        self.assertEqual([c.attrib['name'] for c in cases],['passing'])
     def test_compile_time_names(self):
         _,_,cases=self.invoke(scenario='names')
         self.assertEqual([c.attrib['name'] for c in cases],['underscores become spaces','case: custom name'])
@@ -51,6 +57,15 @@ class FeatureTests(RunnerTest):
         self.invoke(['Registered.factory'],scenario='registered',options=['--isolate'])
     def test_failure_capture_does_not_fail_test(self):
         self.invoke(['FeatureTests.failure_interception'])
+
+    def test_assertion_and_matcher_boundaries(self):
+        names = ['assertion_boundaries', 'matcher_boundaries', 'matcher_truth_tables']
+        _, _, cases = self.invoke(['FeatureTests.' + name for name in names])
+        self.assertCountEqual([case.attrib['name'] for case in cases], names)
+        for case in cases:
+            self.assertIsNone(case.find('skipped'))
+            self.assertIsNone(case.find('failure'))
+
     def test_failed_interception_is_reported(self):
         _,_,cases=self.invoke(['FeatureTests.interception_failure'],1)
         self.assertEqual(len(cases[0].findall('failure')),2)
@@ -76,6 +91,21 @@ class FeatureTests(RunnerTest):
         failures=cases[0].findall('failure')
         self.assertEqual(len(failures),40)
         for i in range(4): self.assertEqual(sum(('worker '+str(i)) in f.text for f in failures),10)
+    def test_brief_fail_fast_counts_silent_passes_before_failure(self):
+        result = self.run_binary('FeatureTests', ['--brief', '--fail-fast'], 'repeat-fail-fast')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Tests: 4, failures: 1, skipped: 0', result.stdout)
+
+    def test_late_listener_receives_silent_passes_across_suites(self):
+        result = self.run_binary('FeatureTests', ['--brief', '--repeat', '2'], 'late-listener')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            'seen First.pass 1 true', 'seen First.pass 2 true',
+            'seen Second.pass 1 true', 'seen Second.attach 1 true',
+            'seen Second.pass 2 true', 'seen Second.attach 2 true',
+            'Tests: 6, failures: 0, skipped: 0',
+        ])
+
     def test_listener_receives_complete_result(self):
         _,_,cases=self.invoke(['FeatureTests.details'],1)
         self.assertEqual(len(cases),1)

@@ -72,7 +72,8 @@ jobs:
                       python3 tools/check_installation.py --build-dir build/test-release
 
                       python3 -m venv /tmp/annotest-docs
-                      /tmp/annotest-docs/bin/python -m pip install -r docs/requirements.txt
+                      /tmp/annotest-docs/bin/python -m pip install -r docs/requirements.txt jsonschema==4.23.0
+                      /tmp/annotest-docs/bin/python tests/check_json_schemas.py build/test-release/tests/FeatureTests
                       /tmp/annotest-docs/bin/python -m sphinx -W --keep-going -b html \
                         docs/source build/docs/html
 
@@ -90,6 +91,18 @@ jobs:
                       if [ "$PACKAGE_RELEASE" = "true" ]; then
                         python3 tools/package_release.py --build-dir build/test-release \
                           --tag "$RELEASE_TAG" --platform linux-x86_64
+                        archive="annotest-${RELEASE_TAG}-linux-x86_64.tar.gz"
+                        smoke=$(mktemp -d)
+                        tar -xzf "dist/$archive" -C "$smoke"
+                        config=$(find "$smoke/package" -name AnnoTestConfig.cmake -type f)
+                        test -f "$config"
+                        compiler=$(sed -n 's/^CMAKE_CXX_COMPILER:[^=]*=//p' build/test-release/CMakeCache.txt)
+                        cmake -S examples/starter -B "$smoke/build" -G Ninja \
+                          -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$compiler" \
+                          -DAnnoTest_DIR="$(dirname "$config")"
+                        cmake --build "$smoke/build" --parallel 2
+                        ctest --test-dir "$smoke/build" --no-tests=error --output-on-failure
+                        (cd dist && sha256sum "$archive" > SHA256SUMS)
                       fi
 
             - name: Test Report

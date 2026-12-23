@@ -1,6 +1,7 @@
 """Check the complete release compile-time matrix against GoogleTest.
 
-Use warm matrix reports for Debug and Release. Clean builds can be checked
+Use both warm matrix reports by default, or --release-only for the published data.
+Clean builds can be checked
 separately. Medians are recomputed from raw samples; missing data fails the gate.
 """
 import argparse
@@ -9,6 +10,8 @@ import json
 import math
 from pathlib import Path
 import statistics
+
+from generate import generate
 
 
 def check(paths, root, sizes=(1, 24, 72, 240), build_types=("Debug", "Release"),
@@ -41,11 +44,10 @@ def check(paths, root, sizes=(1, 24, 72, 240), build_types=("Debug", "Release"),
                 if key not in expected:
                     continue
                 for framework in ("annotest", "gtest"):
-                    stem = framework if row["workload"] == "regular" else framework + "_" + row["workload"]
-                    source = root / "benchmarks/workloads" / f"{stem}_{row['test_count']}.cpp"
-                    digest = hashlib.sha256(source.read_bytes()).hexdigest() if source.is_file() else None
-                    if digest is None or frameworks.get(framework, {}).get("source_sha256") != digest:
-                        errors.append(f"{path}: {key} benchmark source does not match {source}")
+                    source = generate(framework, row["test_count"], 3, row["workload"])
+                    digest = hashlib.sha256(source.encode()).hexdigest()
+                    if frameworks.get(framework, {}).get("source_sha256") != digest:
+                        errors.append(f"{path}: {key} benchmark source does not match generated {framework} input")
                 medians = {}
                 for framework in ("annotest", "gtest"):
                     samples = frameworks.get(framework, {}).get(scope, {}).get("samples", [])
@@ -69,10 +71,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", nargs="+", type=Path)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--release-only", action="store_true",
+                        help="Check only the Release matrix used in the performance tables")
     parser.add_argument("--include-clean", action="store_true",
                         help="Also require one-case ordinary clean builds to match GoogleTest")
     args = parser.parse_args()
-    errors, measurements = check(args.reports, args.root, include_clean=args.include_clean)
+    modes = ("Release",) if args.release_only else ("Debug", "Release")
+    errors, measurements = check(args.reports, args.root, build_types=modes,
+                                 include_clean=args.include_clean)
     for key, ratios in sorted(measurements.items()):
         print(f"{key}: {', '.join(f'{ratio:.3f}x' for ratio in ratios)}")
     for error in errors:

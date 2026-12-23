@@ -1,16 +1,16 @@
 """Verify that incomplete, stale, or slower benchmark data fails the release gate."""
 import copy
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("check_results", ROOT / "benchmarks/check_results.py")
-gate = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gate)
+sys.path.insert(0, str(ROOT / "benchmarks"))
+import check_results as gate
+from generate import generate
 
 
 class BenchmarkGateTests(unittest.TestCase):
@@ -28,9 +28,8 @@ class BenchmarkGateTests(unittest.TestCase):
                 for workload in ("regular", "parameterized", "output")]}
         for row in self.report["workloads"]:
             for name, framework in row["frameworks"].items():
-                stem = name if row["workload"] == "regular" else name + "_" + row["workload"]
-                framework["source_sha256"] = hashlib.sha256(
-                    (ROOT / "benchmarks/workloads" / f"{stem}_1.cpp").read_bytes()).hexdigest()
+                source = generate(name, 1, 3, row["workload"])
+                framework["source_sha256"] = hashlib.sha256(source.encode()).hexdigest()
         self.report["metadata"]["benchmark_tool_sha256"] = {
             str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in (ROOT / "benchmarks/run.py", ROOT / "benchmarks/generate.py")}

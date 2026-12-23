@@ -26,6 +26,32 @@ class ExecutionTests(RunnerTest):
             self.assertEqual(data['tests'], len(cases))
             return result, cases, data
 
+    def test_console_output_defaults_to_direct(self):
+        binary = self.binary_dir / ('ExecutionTests.exe' if os.name == 'nt' else 'ExecutionTests')
+        env = dict(os.environ, ANNOTEST_SCENARIO='', ANNOTEST_CONDITION='on')
+        for key in ('ANNOTEST_XML_OUTPUT', 'ANNOTEST_JSON_OUTPUT'):
+            env.pop(key, None)
+        for flags, visible in [((), True), (('--capture',), False),
+                               (('--capture', '--capture=0'), True)]:
+            with self.subTest(flags=flags):
+                result = subprocess.run([str(binary), *flags, '--test-name', 'ExecutionTests.conditional'],
+                                        env=env, capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual('condition checked' in result.stdout, visible)
+                self.assertEqual('body' in result.stdout, visible)
+
+    def test_direct_output_and_capture_override(self):
+        name = 'ExecutionTests.conditional'
+        result, cases, data = self.invoke(name, options=['--no-capture'])
+        self.assertIn('condition checked', result.stdout)
+        self.assertIn('body', result.stdout)
+        self.assertFalse(cases[0].findtext('system-out', ''))
+        self.assertEqual(data['suites'][0]['tests'][0]['stdout'], '')
+        for flag in ('--no-capture=0', '--isolate'):
+            result, cases, _ = self.invoke(name, options=['--no-capture', flag])
+            self.assertNotIn('condition checked', result.stdout)
+            self.assertIn('body', cases[0].findtext('system-out', ''))
+
     def test_method_condition_precedes_constructor(self):
         _, cases, _ = self.invoke('ExecutionTests.conditional', condition='off')
         self.assertEqual(len(cases), 1)
@@ -123,6 +149,18 @@ class ExecutionTests(RunnerTest):
         self.assertEqual(len(cases), 4)
         self.assertEqual(sum(c.find('skipped') is not None for c in cases), 2)
 
+    def test_parameter_selection_uses_first_occurrence_and_preserves_group_order(self):
+        base = 'ExecutionTests.parameterized'
+        for selectors, order in [
+            ([base + '.2', base + '.1', base + '.2'], [2, 1]),
+            ([base + '.2', base], [2, 1]),
+            ([base, base + '.2'], [1, 2]),
+        ]:
+            with self.subTest(selectors=selectors):
+                _, cases, _ = self.invoke(options=['--test-name', *selectors])
+                self.assertEqual([case.get('name') for case in cases],
+                                 [f'parameterized.{i}' for i in order for _ in range(2)])
+
     def test_repeated_runtime_typed_and_dynamic_cases(self):
         for name in ('runtime_parameters', 'typed', 'dynamic'):
             with self.subTest(name=name):
@@ -212,6 +250,29 @@ class ExecutionTests(RunnerTest):
                     else:
                         self.assertIsNone(case.find("properties/property[@name='index']"))
                 self.assertEqual(data['skipped'], 3)
+
+    def test_seeded_shuffle_is_stable_and_parallel_results_match_serial(self):
+        names = ['conditional', 'default_reason', 'group_success', 'group_capture',
+                 'group_skip', 'group_move_only', 'group_thread_capture']
+        options = ['--shuffle', '--seed', '73', '--test-name',
+                   *('ExecutionTests.' + name for name in names)]
+
+        def run(extra):
+            _, cases, data = self.invoke(options=[*options, *extra])
+            self.assertCountEqual([case.attrib['name'] for case in cases], names)
+            self.assertEqual((data['tests'], data['failed'], data['skipped']), (7, 0, 2))
+            for case in cases:
+                name = case.attrib['name']
+                self.assertEqual(case.find('skipped') is not None,
+                                 name in ('default_reason', 'group_skip'))
+                self.assertEqual('capture restored' in case.findtext('system-out', ''),
+                                 name == 'group_capture')
+            return [case.attrib['name'] for case in cases]
+
+        expected = run([])
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(run(['--jobs', '3']), expected)
 
     def test_fail_fast_ignores_skips_and_stops_after_first_failed_repetition(self):
         for execution in ([], ['--isolate']):

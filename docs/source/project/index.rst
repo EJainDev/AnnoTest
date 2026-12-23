@@ -6,6 +6,8 @@ Resources for working on AnnoTest itself.
 .. toctree::
    :maxdepth: 1
 
+   compatibility
+   migration
    /testing
    contributing
 

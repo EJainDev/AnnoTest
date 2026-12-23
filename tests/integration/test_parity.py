@@ -313,6 +313,17 @@ class ParityTests(RunnerTest):
                 self.assertEqual([c.attrib['name'] for c in cases], expected)
                 self.assertEqual(int(root.attrib['tests']), len(expected))
 
+    def test_parallel_crash_timeout_and_success_are_reported_independently(self):
+        args = ['--jobs', '3', '--run-disabled', '--test-name',
+                'ParityTests.crashes', 'ParityTests.deadline', 'ParityTests.disabled']
+        _, root, cases = self.invoke(args, 1, env={'ANNOTEST_CRASH': '1', 'ANNOTEST_HANG': '1'})
+        self.assertEqual(root.attrib['failures'], '2')
+        self.assertEqual([case.attrib['name'] for case in cases],
+                         ['crashes', 'deadline', 'disabled'])
+        self.assertEqual([[f.attrib['phase'] for f in case.findall('failure')] for case in cases],
+                         [['process'], ['timeout'], []])
+        self.assertEqual(cases[2].find("properties/property[@name='ran']").attrib['value'], 'yes')
+
     def test_worker_crash_and_timeout_do_not_prevent_next_case(self):
         for name, env, phase in (('crashes', {'ANNOTEST_CRASH': '1'}, 'process'),
                                  ('deadline', {'ANNOTEST_HANG': '1'}, 'timeout')):

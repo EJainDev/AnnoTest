@@ -1,5 +1,13 @@
 .*
 build/
+/dist/
+/CMakeUserPresets.json
+/compile_commands.json
+/benchmarks/workloads/
+/docs/_build/
+*.gcda
+*.gcno
+*.gcov
 !.gitignore
 !.gitattributes
 !.github/

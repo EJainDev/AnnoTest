@@ -8,9 +8,22 @@
 
 namespace annotest_platform {
 std::FILE* temporary_file();
+#ifndef _WIN32
+int open_capture();
+std::string read_capture(int fd);
+#endif
+std::int64_t captured_size(std::FILE* file);
 int duplicate(int descriptor);
-int redirect(int source, int destination);
 int close_descriptor(int descriptor);
+#ifdef __linux__
+int save_console(int fd);
+void release_console(int saved, int fd);
+void clear_console_cache();
+#else
+inline int save_console(int fd) { return duplicate(fd); }
+inline void release_console(int saved, int) { close_descriptor(saved); }
+#endif
+int redirect(int source, int destination);
 int descriptor(std::FILE* stream);
 struct standard_handles {
   std::uintptr_t output = 0;

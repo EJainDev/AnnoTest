@@ -27,6 +27,12 @@ std::size_t open_descriptors() {
 }  // namespace
 
 extern "C" {
+// Exercise the portable fallback and its error paths even on modern kernels.
+int __wrap_memfd_create(const char*, unsigned) {
+  errno = ENOSYS;
+  return -1;
+}
+
 FILE* __real_tmpfile();
 int __real_dup(int);
 int __real_dup2(int, int);

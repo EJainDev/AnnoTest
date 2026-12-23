@@ -17,9 +17,20 @@ or newer, CMake 4.3.3 or newer, and Ninja. The compiler must provide C++26
 reflection, annotations, standard-library modules, and contracts. Apple Clang
 and MSVC are not supported toolchains for these features.
 
-Python 3 is needed for the self-tests and installation smoke checks. Git and
-network access are needed when CMake fetches StructuralTuple and SerialXML at
-the pinned commits. Installed dependency packages can be used instead.
+Python 3 is needed for the self-tests and installation checks. The first
+configuration uses Git to fetch two dependencies at fixed commits. Installed
+copies on the build machine do not determine which sources AnnoTest uses.
+
+* `StructuralTuple <https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d>`_
+  supplies compile-time parameter sets.
+* `SerialXML v1.0.4 <https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4>`_
+  writes XML reports. This tag still identifies itself as 1.0.3 in CMake.
+  The source revision is ``9c008ea2140356870b86b9b29d5cacf106844fb9``.
+
+For an offline build, check out the same revisions ahead of time and pass
+their absolute source paths as ``-DFETCHCONTENT_SOURCE_DIR_STRUCTURAL_TUPLE=...``
+and ``-DFETCHCONTENT_SOURCE_DIR_SERIAL_XML=...``. CMake trusts these overrides.
+Both dependencies install alongside AnnoTest. Move the entire prefix together.
 
 .. index::
    single: Linux
@@ -118,10 +129,23 @@ The same target and discovery helper are available with ``FetchContent``.
 Release packages
 ----------------
 
-Release archives target Linux x86-64 and contain compiled libraries, module
-sources, and CMake package configuration. Use the corresponding GCC toolchain
-and runtime to build consumers. Linux, macOS, and Windows are supported by
-source builds.
+The Linux x86-64 archive contains compiled libraries, module sources, and
+CMake package files. Use a compiler and runtime compatible with the release
+build. For macOS and Windows, build from source.
+
+Download the archive and ``SHA256SUMS`` from the same release into an empty
+directory. Run these commands there, replacing the project path with
+your own. The archive uses a custom library directory.
+
+.. code-block:: sh
+
+   sha256sum --check SHA256SUMS
+   tar -xzf annotest-*-linux-x86_64.tar.gz
+   cmake -S /path/to/project -B build -G Ninja \
+     -DCMAKE_CXX_COMPILER=g++ \
+     -DAnnoTest_DIR="$PWD/package/lib/annotest-sdk/cmake/AnnoTest"
+   cmake --build build
+   ctest --test-dir build --output-on-failure
 
 Continue with :ref:`getting_started` for a guided first test, or use
 :doc:`/api/index` to look up the public API.

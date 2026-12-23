@@ -1,27 +1,22 @@
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-find_package(GTest CONFIG QUIET)
-if(NOT GTest_FOUND)
-  block(SCOPE_FOR VARIABLES)
-  set(BUILD_GMOCK OFF)
-  set(INSTALL_GTEST OFF)
-  set(gtest_build_tests OFF)
-  set(gtest_build_samples OFF)
-  set(CMAKE_CXX_MODULE_STD OFF)
-  set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
-  FetchContent_Declare(
-    googletest
-    GIT_REPOSITORY https://github.com/google/googletest.git
-    GIT_TAG 52eb8108c5bdec04579160ae17225d66034bd723)
-  FetchContent_MakeAvailable(googletest)
-  endblock()
-  if(FETCHCONTENT_SOURCE_DIR_GOOGLETEST)
-    set(ANNOTEST_BENCHMARK_GTEST_VERSION
-        "source override (version unspecified)")
-  else()
-    set(ANNOTEST_BENCHMARK_GTEST_VERSION "1.17.0 (FetchContent)")
-  endif()
+block(SCOPE_FOR VARIABLES)
+set(BUILD_GMOCK OFF)
+set(INSTALL_GTEST OFF)
+set(gtest_build_tests OFF)
+set(gtest_build_samples OFF)
+set(CMAKE_CXX_MODULE_STD OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+FetchContent_Declare(
+  googletest
+  GIT_REPOSITORY https://github.com/google/googletest.git
+  GIT_TAG 063de7e9578f82b369302001269680b4b1553359)
+FetchContent_MakeAvailable(googletest)
+endblock()
+if(FETCHCONTENT_SOURCE_DIR_GOOGLETEST)
+  set(ANNOTEST_BENCHMARK_GTEST_VERSION
+      "source override (version unspecified)")
 else()
-  set(ANNOTEST_BENCHMARK_GTEST_VERSION "${GTest_VERSION} (installed)")
+  set(ANNOTEST_BENCHMARK_GTEST_VERSION "1.18.0 (FetchContent)")
 endif()
 
 set(ANNOTEST_BENCHMARK_SIZES

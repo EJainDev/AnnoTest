@@ -75,7 +75,8 @@ for name, decisions in sorted(files.items()):
     for (line, block), arcs in sorted(decisions.items()):
         for destination, count in arcs.items():
             reason = None
-            if name == 'include/runner.cxx':
+            if name in ('include/runtime/capture.inc', 'include/runtime/options.cxx',
+                        'include/runtime/reporting.inc'):
                 text = source[line - 1].strip()
                 if text.startswith(('if (out) suite_log.', 'if (err) suite_log.')) and destination == 0:
                     reason = 'A constructed capture owns both files; failed construction never invokes its destructor.'

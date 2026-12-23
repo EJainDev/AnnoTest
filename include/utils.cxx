@@ -300,17 +300,39 @@ consteval std::vector<std::meta::info> expanded_annotations(std::meta::info memb
 
 consteval std::vector<std::meta::info> inherited_members(std::meta::info type) {
   auto own = std::meta::members_of(type, std::meta::access_context::unchecked());
+  auto bases = std::meta::bases_of(type, std::meta::access_context::unchecked());
+  if (bases.empty()) return own;
+  // Name hiding depends only on declarations in the derived class.
+  // Identifiers are nonempty, so an empty view marks a free slot.
+  std::vector<std::string_view> hidden(2 * own.size() + 1);
+  auto slot_for = [&](std::string_view name) -> std::string_view& {
+    std::size_t hash = 0;
+    for (unsigned char c : name) hash = hash * 31 + c;
+    auto slot = hash % hidden.size();
+    while (!hidden[slot].empty() && hidden[slot] != name)
+      slot = (slot + 1) % hidden.size();
+    return hidden[slot];
+  };
+  for (auto candidate : own) {
+    if (std::meta::has_identifier(candidate) &&
+        (std::meta::is_function(candidate) || std::meta::is_template(candidate))) {
+      auto name = std::meta::identifier_of(candidate);
+      slot_for(name) = name;
+    }
+  }
+
   std::vector<std::meta::info> result;
-  for (auto base : std::meta::bases_of(type, std::meta::access_context::unchecked())) {
+  for (auto base : bases) {
     if (!std::meta::is_public(base)) continue;
+    // Each base already has unique members. Only earlier bases can overlap.
+    const auto previous = result.size();
     for (auto member : inherited_members(std::meta::type_of(base))) {
-      bool hidden =
-          std::meta::has_identifier(member) && std::ranges::any_of(own, [&](auto candidate) {
-            return std::meta::has_identifier(candidate) &&
-                   (std::meta::is_function(candidate) || std::meta::is_template(candidate)) &&
-                   std::meta::identifier_of(candidate) == std::meta::identifier_of(member);
-          });
-      if (!hidden && std::ranges::find(result, member) == result.end()) result.push_back(member);
+      if (std::meta::has_identifier(member) &&
+          !slot_for(std::meta::identifier_of(member)).empty())
+        continue;
+      if (!previous || std::find(result.begin(), result.begin() + previous, member) ==
+                           result.begin() + previous)
+        result.push_back(member);
     }
   }
   result.insert(result.end(), own.begin(), own.end());

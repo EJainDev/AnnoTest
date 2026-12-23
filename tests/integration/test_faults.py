@@ -25,7 +25,7 @@ class FaultTests(RunnerTest):
 
 def capture_failure(mode):
     def check(self):
-        result = self.run_binary("FaultTests", ["--test-name", "FaultTests.output"], mode)
+        result = self.run_binary("FaultTests", ["--capture", "--test-name", "FaultTests.output"], mode)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Cannot redirect test output" if mode.startswith("redirect")
                       else "Cannot capture test output", result.stdout)

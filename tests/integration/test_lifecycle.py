@@ -2,6 +2,21 @@ from support import RunnerTest
 
 
 class LifecycleTests(RunnerTest):
+    def test_repeated_fixture_unwinds_after_body_and_cleanup_exceptions(self):
+        for execution in ([], ["--isolate"], ["--jobs", "2"]):
+            with self.subTest(execution=execution):
+                _, root = self.report("LifecycleTests", ["LifecycleTests.exception_fail"],
+                                      1, "cleanup_exception", ["--repeat", "3", *execution])
+                cases = root.findall("testcase")
+                self.assertEqual(len(cases), 3)
+                for case in cases:
+                    self.assertEqual(case.findtext("system-out"), "setup 1\ncleanup 1\n")
+                    failures = case.findall("failure")
+                    self.assertEqual([f.attrib["type"] for f in failures],
+                                     ["uncaught_exception", "uncaught_exception"])
+                    self.assertIn("exception <", failures[0].attrib["message"])
+                    self.assertIn("cleanup failed", failures[1].attrib["message"])
+
     def test_fresh_instance_and_hook_order(self):
         _, root = self.report("LifecycleTests", ["LifecycleTests.passing", "LifecycleTests.second"])
         self.assertEqual([c.findtext("system-out") for c in root.findall("testcase")],

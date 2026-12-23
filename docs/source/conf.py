@@ -9,8 +9,8 @@
 project = "AnnoTest"
 copyright = "2026, Ekansh Jain"
 author = "Ekansh Jain"
-version = "0.2"
-release = "0.2.0"
+version = "1.0"
+release = "1.0.0-rc.1"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -26,6 +26,11 @@ exclude_patterns = []
 html_theme = "furo"
 html_static_path = ["_static"]
 html_css_files = ["home.css"]
+html_js_files = ["docs.js"]
+html_favicon = "_static/mark.svg"
+html_title = "AnnoTest"
+pygments_style = "friendly"
+pygments_dark_style = "monokai"
 templates_path = ["_templates"]
 
 html_theme_options = {
@@ -34,8 +39,7 @@ html_theme_options = {
 
 html_sidebars = {
     "**": [
-        "sidebar/brand.html",
-        "sidebar/search.html",
+        "sidebar/start.html",
         "sidebar/navigation.html",
         "sidebar/ethical-ads.html",
     ]

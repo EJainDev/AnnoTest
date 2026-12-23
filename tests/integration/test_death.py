@@ -2,6 +2,18 @@ from support import RunnerTest
 
 
 class DeathTests(RunnerTest):
+    def test_parallel_death_checks_keep_child_status_and_output_separate(self):
+        names = ["assert_exit_pass", "expect_return_fail", "assert_signal_pass"]
+        _, root = self.report("DeathTests", ["DeathTests." + name for name in names],
+                              1, options=["--jobs", "3", "--repeat", "2"])
+        cases = root.findall("testcase")
+        self.assertCountEqual([case.attrib["name"] for case in cases], names * 2)
+        for case in cases:
+            failed = case.attrib["name"] == "expect_return_fail"
+            self.assertEqual([f.attrib["type"] for f in case.findall("failure")],
+                             ["expectation"] if failed else [])
+            self.assertEqual("continued" in case.findtext("system-out", ""), failed)
+
     def test_death_helpers(self):
         expected = {f"{kind}_{behavior}_{result}"
                     for kind in ("assert", "expect")

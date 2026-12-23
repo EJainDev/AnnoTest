@@ -143,6 +143,13 @@ Reporting
      - Writes a JSON report, overwriting the file.
    * - ``--brief``
      - Prints failed cases and a run summary. Disabled by default.
+   * - ``--capture``
+     - Records stdout and stderr per test. Ordinary console runs stream output directly.
+       XML, JSON and listeners registered before the run enable capture automatically.
+   * - ``--no-capture``
+     - Streams in-process output even with reports or listeners. Their captured output
+       fields stay empty. Equivalent to ``--capture=0``. The last setting wins.
+       Discovery stays quiet and subprocess workers always capture output.
    * - ``--break-on-failure``
      - Triggers a debugger breakpoint when a failure is recorded. Disabled by default.
 

@@ -1,28 +1,33 @@
 {% extends "!page.html" %}
-
-{% block content %}
-{% set sections = [('tutorials/index', 'Tutorials'), ('examples/index', 'How-to guides'), ('api/index', 'Reference'), ('explanation/index', 'Explanation'), ('project/index', 'Project')] %}
-<nav class="documentation-sections" aria-label="Documentation sections">
-  {% for path, label in sections %}
-  <a href="{{ pathto(path) }}"{% if pagename == path or (parents and parents[0].link == pathto(path)) %} aria-current="page"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</nav>
-{% if pagename != 'index' %}
-<nav class="annotest-breadcrumbs" aria-label="Breadcrumb">
-  <ol>
-    <li><a href="{{ pathto('index') }}">Home</a></li>
-    {% for parent in parents %}
-    {% if parent.link != pathto('index') %}<li><a href="{{ parent.link }}">{{ parent.title }}</a></li>{% endif %}
-    {% endfor %}
-    <li aria-current="page">{{ title }}</li>
-  </ol>
-</nav>
-{% endif %}
-{% if pagename.startswith('examples/') and pagename != 'examples/index' %}
-<div class="task-guide">{{ super() }}</div>
-{% elif pagename.startswith('tutorials/') and pagename != 'tutorials/index' or pagename == 'usage/getting_started' %}
-<div class="tutorial-lesson">{{ super() }}</div>
-{% else %}
+{% set home = pagename == 'index' %}
+{% block body %}
+<header class="mast{% if home %} landing{% endif %}">
+  <a class="jump" href="#furo-main-content">Skip to content</a>
+  <div class="bar">
+    <a class="wordmark" href="{{ pathto('index') }}"><img src="{{ pathto('_static/mark.svg', 1) }}" width="32" height="35" alt="">AnnoTest</a>
+    <nav aria-label="Documentation">
+      {% for path, label in [('tutorials/index','Tutorials'),('examples/index','Guides'),('api/index','Reference'),('explanation/index','Concepts'),('project/index','Project')] %}
+      <a href="{{ pathto(path) }}"{% if pagename.startswith(path.split('/')[0] + '/') or (parents and parents[0].link == pathto(path)) %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form action="{{ pathto('search') }}" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input aria-label="Search documentation" name="q" placeholder="Search docs" type="search" required><kbd>/</kbd>
+    </form>
+    <a class="repo" href="https://github.com/EJainDev/AnnoTest" aria-label="AnnoTest on GitHub">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.4 1.2-3.2-.1-.3-.5-1.6.1-3.2 0 0 1-.4 3.3 1.2a11.5 11.5 0 0 1 5.9 0c2.3-1.6 3.2-1.2 3.2-1.2.7 1.6.3 2.9.2 3.2.7.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>
+    </a>
+  </div>
+</header>
 {{ super() }}
+{% endblock %}
+{% block content %}
+{% if not home %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ pathto('index') }}">Docs</a>
+  {% for parent in parents if parent.link != pathto('index') %}<a href="{{ parent.link }}">{{ parent.title }}</a>{% endfor %}
+  <span aria-current="page">{{ title }}</span>
+</nav>
 {% endif %}
+{{ super() }}
 {% endblock %}
