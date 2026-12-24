@@ -10,13 +10,32 @@ Write and run your first test
 In this tutorial, create a small test executable, run it, and inspect a deliberate
 failure. By the end, the executable will also expose its case through CTest.
 
-Before starting
----------------
+Open the dev container
+----------------------
 
-Use the toolchain from :doc:`/installation`: GCC 16 or newer with C++26 reflection,
-CMake 4.3.3 or newer, and Ninja. The commands below start in an AnnoTest source
-checkout. The first configuration fetches pinned dependencies with Git.
-On Windows, use UCRT64 and append ``.exe`` when running binaries.
+The repository's dev container includes GCC 16.2 with C++26 reflection,
+CMake 4.4.3, and Ninja. You can run the whole tutorial without installing
+these tools on your host.
+
+#. Start Docker with Linux x86-64 container support. Install the
+   **Dev Containers** extension in VS Code.
+#. Clone the repository and open the checkout in VS Code.
+
+   .. code-block:: sh
+
+      git clone https://github.com/EJainDev/AnnoTest.git
+      cd AnnoTest
+      code .
+
+#. In the Command Palette, select **Dev Containers: Reopen in Container**.
+   Wait for the image to build, then open a new terminal in VS Code.
+
+Run the remaining commands from the repository root in that terminal.
+Keep network access available for the first CMake configuration so Git
+can fetch the pinned dependencies.
+
+For a native build, follow :doc:`/installation`. On native Windows, use
+UCRT64 and append ``.exe`` when running binaries.
 
 Create a project directory inside the checkout:
 

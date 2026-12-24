@@ -6,26 +6,24 @@ Thank you for your interest in contributing to AnnoTest!
 
 1. **Fork** the repository
 2. **Clone** your fork locally
+   and [open it in the dev container](README.md#getting-started)
 3. **Create a branch** for your feature or fix
 4. **Write tests** for new functionality
 5. **Submit a pull request** with a clear description
 
 ## Development Setup
 
-You'll need:
-- GCC 16+ (C++26 support required)
-- CMake 4.3.3+ (required for CXX_MODULES file set and `import std;` support)
-- Ninja build system
+Run these commands from the repository root in the dev container terminal.
 
 ```bash
 # Build the library and tests
-cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++-16 \
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ \
        -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
-Use the native setup instructions in [README.md](README.md) for macOS and Windows.
+For a native build, follow the [platform setup instructions](README.md#native-platform-setup).
 
 To check the published JSON schemas, use a Python environment with
 `jsonschema==4.23.0` and run the checker against the newly built test executable.

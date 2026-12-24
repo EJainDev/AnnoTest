@@ -29,6 +29,19 @@ nonfatal expectations, exception checks, process death checks, and XML reports.
 Try the [starter project](examples/starter/), follow the [JUnit and GoogleTest migration guide](docs/source/project/migration.rst),
 or check [compatibility and known gaps](docs/source/project/compatibility.rst).
 
+## Getting started
+
+The [dev container](.devcontainer/devcontainer.json) includes GCC 16.2,
+CMake 4.4.3, Ninja, and Python 3 for the self-tests.
+
+1. Start Docker with Linux x86-64 container support and install the **Dev Containers** extension in VS Code.
+2. Clone this repository and open its root folder in VS Code.
+3. Run **Dev Containers: Reopen in Container** from the Command Palette.
+4. Once the container opens, start a new VS Code terminal in the repository root.
+   Follow [Write and run your first test](docs/source/usage/getting_started.rst)
+   or [build and run](#build-and-run) the repository tests. The first configuration
+   needs network access to fetch dependencies.
+
 ## Requirements
 
 AnnoTest implements Linux, macOS, and native Windows backends. Use **GCC 16 or
@@ -48,9 +61,6 @@ Source builds support Linux, macOS, and Windows.
   supported compiler for these C++26 features.
 - Stack traces use `std::stacktrace` when available, otherwise native backtraces
   (raw frame addresses on Windows).
-
-The [development container](.devcontainer/devcontainer.json) provides GCC 16.2 and CMake.
-Use Ninja for the commands below.
 
 ## Native platform setup
 
