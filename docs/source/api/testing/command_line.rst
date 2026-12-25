@@ -153,7 +153,9 @@ Reporting
    * - ``--break-on-failure``
      - Triggers a debugger breakpoint when a failure is recorded. Disabled by default.
 
-XML and JSON output can be enabled together. Reports include test metadata,
+XML and JSON output can be enabled together. Choose a different file for each
+format. The runner rejects conflicting destinations before running tests.
+Reports include test metadata,
 timings, failure details, skipped cases, properties, and captured output.
 See :doc:`results` for report structures and :doc:`listeners` for callbacks.
 

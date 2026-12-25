@@ -47,13 +47,14 @@ CMake 4.4.3, Ninja, and Python 3 for the self-tests.
 AnnoTest implements Linux, macOS, and native Windows backends. Use **GCC 16 or
 newer, CMake 4.3.3 or newer, and Ninja**, with C++26 reflection, annotations,
 standard-library modules, and contracts. Release archives target Linux x86-64.
-Source builds support Linux, macOS, and Windows.
+Linux x86-64 is the verified platform. The macOS and Windows backends are
+experimental pending native validation. The instructions below cover source builds.
 
 - CMake minimum: 4.3.3. The experimental `import std` setting is version-sensitive.
 - C++ standard: 26, with `-freflection` propagated by the library target.
 - Python 3 is required only when `BUILD_TESTS=ON`.
 - CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d)
-  and [SerialXML v1.0.4](https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4)
+  and [SerialXML v1.0.4.1](https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4.1)
   at fixed commits. The first configuration needs Git and network access unless
   you supply [local source trees](docs/source/installation.rst).
 - macOS uses Homebrew GCC; Apple Clang does not provide the required reflection support.
@@ -249,6 +250,7 @@ index, such as `ParameterizedTests.addition.2`. Selecting the base method name r
 all its instances. Quote names containing spaces.
 
 Reports include timings, failures, skip totals, and captured stdout/stderr.
+When requesting both XML and JSON, choose a different file for each report.
 JSON reports use schema version 1 and include tags, formatted parameters, and
 structured failure locations. See the command-line reference for downloadable schemas.
 XML preserves valid Unicode; forbidden control bytes and malformed UTF-8 appear as

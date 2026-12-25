@@ -3,6 +3,34 @@ export module annotest:utils;
 import std;
 
 namespace annotest {
+// Subtracting first can overflow signed integers, and abs(unsigned) is ambiguous.
+// Use unsigned magnitudes so even the most negative value is representable.
+template <std::integral T>
+std::uintmax_t integer_magnitude(T value) {
+  auto bits = static_cast<std::uintmax_t>(value);
+  return value < 0 ? 0 - bits : bits;
+}
+
+template <typename T, typename U, typename K>
+bool within_tolerance(T a, U b, K tolerance) {
+  if constexpr (std::integral<T> && std::integral<U> && std::is_arithmetic_v<K>) {
+    if (tolerance < 0) return false;
+    auto x = integer_magnitude(a), y = integer_magnitude(b);
+    if (x < y) std::swap(x, y);
+    if constexpr (std::floating_point<K>) {
+      if ((a < 0) != (b < 0)) return static_cast<long double>(x) + y <= tolerance;
+      return static_cast<long double>(x - y) <= tolerance;
+    } else {
+      auto limit = static_cast<std::uintmax_t>(tolerance);
+      // The sum of opposite-sign magnitudes can exceed uintmax_t.
+      if ((a < 0) != (b < 0)) return x <= limit && y <= limit - x;
+      return x - y <= limit;
+    }
+  } else {
+    return std::abs(a - b) <= tolerance;
+  }
+}
+
 std::string format_runtime(std::string_view text, std::format_args values);
 
 template <typename... Values>

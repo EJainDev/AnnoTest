@@ -6,7 +6,7 @@ set_tests_properties(tooling.benchmark_release_gate PROPERTIES TIMEOUT 30 LABELS
 
 # Fixtures intentionally include failing tests. An independent verifier checks
 # their status and report instead of registering those failures directly in CTest.
-foreach(name IN ITEMS Assertion Expectation Parameterization Annotation Lifecycle Contract Utility Behavior Generic Name Parity Scope Feature Diagnostic Execution V1)
+foreach(name IN ITEMS Flow Assertion Expectation Parameterization Annotation Lifecycle Contract Utility Behavior Generic Name Parity Scope Feature Diagnostic Execution V1)
   string(TOLOWER "${name}" source)
   add_executable(${name}Tests ${source}_tests.cpp)
   target_link_libraries(${name}Tests PRIVATE annotest)
@@ -15,8 +15,16 @@ target_compile_options(ContractTests PRIVATE -fcontracts -fcontract-evaluation-s
 
 add_executable(InternalTests internal_tests.cpp)
 target_link_libraries(InternalTests PRIVATE annotest)
-set(integration_categories checks behavior generic parameterization annotations lifecycle contracts cli reporting internals discovery parity scopes features diagnostics execution v1)
+set(integration_categories flow checks behavior generic parameterization annotations lifecycle contracts cli reporting internals discovery parity scopes features diagnostics execution v1)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(CaptureFaultTests capture_fault_tests.cpp ../include/platform.cpp)
+  target_include_directories(CaptureFaultTests PRIVATE ../include)
+  set_target_properties(CaptureFaultTests PROPERTIES CXX_STANDARD 20 CXX_MODULE_STD OFF CXX_SCAN_FOR_MODULES OFF)
+  foreach(symbol IN ITEMS pread fstat fdopen dup fcntl)
+    target_link_options(CaptureFaultTests PRIVATE "LINKER:--wrap=${symbol}")
+  endforeach()
+  add_test(NAME capture.faults COMMAND CaptureFaultTests)
+  set_tests_properties(capture.faults PROPERTIES LABELS platform TIMEOUT 15)
   add_executable(FaultTests fault_tests.cpp)
   target_link_libraries(FaultTests PRIVATE annotest)
   foreach(symbol IN ITEMS memfd_create tmpfile dup dup2 fork waitpid)

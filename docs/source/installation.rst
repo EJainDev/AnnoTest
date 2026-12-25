@@ -12,7 +12,8 @@ Installing
 Requirements
 ------------
 
-AnnoTest implements Linux, macOS, and native Windows backends. Build with GCC 16
+Linux x86-64 is the verified platform. The macOS and native Windows backends
+are experimental pending native validation. Build with GCC 16
 or newer, CMake 4.3.3 or newer, and Ninja. The compiler must provide C++26
 reflection, annotations, standard-library modules, and contracts. Apple Clang
 and MSVC are not supported toolchains for these features.
@@ -23,9 +24,9 @@ copies on the build machine do not determine which sources AnnoTest uses.
 
 * `StructuralTuple <https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d>`_
   supplies compile-time parameter sets.
-* `SerialXML v1.0.4 <https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4>`_
-  writes XML reports. This tag still identifies itself as 1.0.3 in CMake.
-  The source revision is ``9c008ea2140356870b86b9b29d5cacf106844fb9``.
+* `SerialXML v1.0.4.1 <https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4.1>`_
+  writes XML reports. This packaging correction provides CMake version 1.0.4.
+  The source revision is ``3af6d47b328e2ff451244852b191a56762109a18``.
 
 For an offline build, check out the same revisions ahead of time and pass
 their absolute source paths as ``-DFETCHCONTENT_SOURCE_DIR_STRUCTURAL_TUPLE=...``

@@ -1,4 +1,5 @@
 from collections import Counter
+from fnmatch import fnmatchcase
 import json
 import os
 from pathlib import Path
@@ -268,6 +269,102 @@ class ParityTests(RunnerTest):
         _,_,cases=self.invoke(['--filter','ParityTests.fresh_a*'])
         self.assertEqual(len(cases),1)
 
+    def test_parallel_temp_directories_are_reclaimed(self):
+        _, _, cases = self.invoke(['--test-name', 'ParityTests.context',
+                                   '--repeat', '32', '--jobs', '4'])
+        self.assertEqual(len(cases), 32)
+        for case in cases:
+            properties = case.findall("./properties/property[@name='temp_dir']")
+            self.assertEqual(len(properties), 1)
+            directory = Path(properties[0].attrib['value'])
+            self.assertFalse(directory.exists(), directory)
+
+    def test_matcher_oracles(self):
+        for method in ('exhaustive_unordered_matching', 'numeric_matcher_thresholds'):
+            with self.subTest(method=method):
+                _, _, cases = self.invoke(['--test-name', 'ParityTests.' + method])
+                self.assertEqual([case.attrib['name'] for case in cases], [method])
+                self.assertIsNone(cases[0].find('skipped'))
+
+    def test_filter_combinations_against_discovery(self):
+        listing = self.run_binary('ParityTests', ['--list-json'])
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        catalog = {test['full_name']: test['tags']
+                   for suite in json.loads(listing.stdout)['suites'] for test in suite['tests']}
+        # Only use the shared subset of Python and AnnoTest glob syntax.
+        for includes in [
+            ['ParityTests.fresh_a', '*.fresh_?', '*.fresh_?'],
+            ['P**T*.*sh*v*s.?', '*.*time*ues.*a*'],
+            ['*.generated_cases.???', '*.Nested.*', '*.disabled'],
+            ['*.fresh**', '*.runtime_values.*', '*.generated*', '*.child'],
+        ]:
+            for excludes, tags, blocked in [
+                ([], [], []),
+                (['*a', '*.*.2', '*large'], [], ['fast']),
+                (['*.fresh_b'], ['fast', 'missing'], []),
+                (['**'], ['unit'], []),
+            ]:
+                with self.subTest(filters=includes, excludes=excludes, tags=tags, blocked=blocked):
+                    args = [arg for flag, values in (('--filter', includes), ('--exclude', excludes),
+                                                     ('--tag', tags), ('--exclude-tag', blocked))
+                            for value in values for arg in (flag, value)]
+                    expected = [name for name, labels in catalog.items()
+                                if any(fnmatchcase(name, p) for p in includes)
+                                and not any(fnmatchcase(name, p) for p in excludes)
+                                and (not tags or set(tags).intersection(labels))
+                                and not set(blocked).intersection(labels)]
+                    _, _, cases = self.invoke(args)
+                    self.assertCountEqual(
+                        [c.attrib['classname'] + '.' + c.attrib['name'] for c in cases], expected)
+
+    def test_repeated_reports_preserve_case_metadata(self):
+        reasons = {'disabled': 'Disabled test', 'runtime_skip': 'GPU unavailable'}
+        # A teardown failure overrides the skip. Two matcher failures still
+        # count as just one failed case per repetition.
+        failures = {
+            'cleanup_failure_after_skip': [('expectation', 'after_each')],
+            'matcher_failure': [('expectation', 'test'), ('assertion', 'test')],
+        }
+        names = ['fresh_a', 'fresh_values.1', 'runtime_values.large', 'generated_cases.two',
+                 *reasons, *failures]
+        expected = Counter((name, str(rep), reasons.get(name, ''))
+                           for name in names for rep in range(1, 4))
+        for backend in ([], ['--isolate'], ['--jobs', '3']):
+            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'results.json'
+                _, root, cases = self.invoke([
+                    '--repeat', '3', '--shuffle', '--seed', '17', *backend,
+                    '--json-output', str(path), '--test-name', *('ParityTests.' + n for n in names)],
+                    code=1)
+                report = json.loads(path.read_text(encoding='utf-8'))
+                self.assertEqual((report['tests'], report['skipped'], report['failed']), (24, 6, 6))
+                totals = ('tests', 'skipped', 'failures', 'errors')
+                self.assertEqual([int(root.attrib[k]) for k in totals], [24, 6, 6, 0])
+                actual = Counter()
+                for suite in report['suites']:
+                    for case in suite['tests']:
+                        props = {p['name']: p['value'] for p in case['properties']}
+                        name = case['name']
+                        status = 'skipped' if name in reasons else 'passed'
+                        self.assertEqual(case['status'], 'failed' if name in failures else status)
+                        self.assertEqual([(f['type'], f['phase']) for f in case['failures']],
+                                         failures.get(name, []), name)
+                        tags = ['unit', 'fast'] if name == 'fresh_a' else ['unit']
+                        self.assertEqual(case['tags'], tags)
+                        actual[name, props['repetition'], case['skip_reason']] += 1
+                self.assertEqual(actual, expected)
+                xml = Counter()
+                for case in cases:
+                    rep = case.find("./properties/property[@name='repetition']")
+                    self.assertIsNotNone(rep)
+                    skip = case.find('skipped')
+                    reason = '' if skip is None else skip.attrib['message']
+                    name = case.attrib['name']
+                    self.assertEqual([(f.attrib['type'], f.attrib['phase'])
+                                      for f in case.findall('failure')], failures.get(name, []), name)
+                    xml[name, rep.attrib['value'], reason] += 1
+                self.assertEqual(xml, expected)
+
     def test_shards_partition_repeated_dynamic_nested_and_disabled_cases(self):
         selection = ['--filter', '*.fresh*', '--filter', '*.runtime_values.*',
                      '--filter', '*.generated_cases.*', '--filter', '*.child',
@@ -339,3 +436,70 @@ class ParityTests(RunnerTest):
                     self.assertEqual(cases[1].find("properties/property[@name='ran']").attrib['value'],
                                      'yes')
                     self.assertEqual(root.attrib['failures'], '1')
+
+    def test_console_summary_without_report_or_listener(self):
+        for options, status, totals in [
+            ([], 1, (10, 1, 1)),
+            (['--exclude-tag', 'fast'], 1, (9, 1, 1)),
+            (['--tag', 'fast'], 0, (1, 0, 0)),
+            (['--exclude', '*.failed', '--repeat', '2'], 0, (18, 0, 2)),
+            (['--jobs', '2', '--run-disabled'], 1, (10, 1, 1)),
+            (['--isolate'], 1, (10, 1, 1)),
+            (['--timeout', '10'], 1, (10, 1, 1)),
+            (['--capture'], 1, (10, 1, 1)),
+        ]:
+            with self.subTest(options=options):
+                result = self.run_binary('ParityTests', ['--brief', *options], scenario='console')
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                summary = 'Tests: {}, failures: {}, skipped: {}'.format(*totals)
+                self.assertEqual(result.stdout.splitlines().count(summary), 1, result.stdout)
+                if status:
+                    self.assertEqual(result.stdout.splitlines().count('failed: Failed'), 1)
+                    self.assertEqual(result.stderr.count('console failure'), 1)
+                if not options or '--capture' in options:
+                    self.assertEqual('stdout marker' in result.stdout, not options)
+                    self.assertEqual('stderr marker' in result.stderr, not options)
+
+    def test_json_only_report_and_unwritable_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'only.json'
+            result = self.run_binary('ParityTests', ['--brief', '--json-output', str(path),
+                                      '--filter', '*.values.*'], scenario='console')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Tests: 2, failures: 0, skipped: 0', result.stdout)
+            cases = json.loads(path.read_text())['suites'][0]['tests']
+            self.assertEqual([case['name'] for case in cases], ['values.1', 'values.2'])
+            result = self.run_binary('ParityTests', ['--json-output', directory,
+                                      '--tag', 'fast'], scenario='console')
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('Cannot write JSON report', result.stderr)
+            self.assertIn(directory, result.stderr)
+
+    def test_late_listener_recovers_compact_parameters(self):
+        args = ['--brief', '--test-name', 'ConsoleFixture.values', 'ConsoleFixture.plain',
+                'ConsoleFixture.property']
+        result = self.run_binary('ParityTests', args, scenario='late-console')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        seen = [line for line in result.stdout.splitlines() if line.startswith('seen ')]
+        self.assertEqual(seen, ['seen plain repetition=1',
+                                'seen values.1 parameters=(1) repetition=1',
+                                'seen values.2 parameters=(2) repetition=1',
+                                'seen property key=value repetition=1'])
+
+    def test_compact_first_case(self):
+        for name in ('output', 'error', 'custom', 'property', 'skipped', 'failed'):
+            with self.subTest(name=name):
+                args = ['--brief', '--capture', '--test-name', 'ConsoleFixture.' + name]
+                result = self.run_binary('ParityTests', args, scenario='console')
+                self.assertEqual(result.returncode, int(name == 'failed'), result.stderr)
+                self.assertIn(f"Tests: 1, failures: {int(name == 'failed')}, skipped: {int(name == 'skipped')}",
+                              result.stdout)
+                self.assertNotIn('marker', result.stdout + result.stderr)
+
+    def test_disabled_factory_expands_only_when_requested(self):
+        _, _, disabled = self.invoke(scenario='factory')
+        self.assertEqual([case.attrib['name'] for case in disabled], ['factory'])
+        self.assertIsNotNone(disabled[0].find('skipped'))
+        _, _, enabled = self.invoke(['--run-disabled'], scenario='factory')
+        self.assertEqual([case.attrib['name'] for case in enabled], ['factory.one', 'factory.two'])
+        self.assertTrue(all(case.find('skipped') is None for case in enabled))

@@ -78,7 +78,7 @@ and `GoogleMock guide <https://google.github.io/googletest/gmock_for_dummies.htm
 Version 1 compatibility
 -----------------------
 
-The planned 1.0 compatibility commitment covers documented public declarations exported
+The 1.x compatibility commitment covers documented public declarations exported
 by ``annotest``, the CMake target and discovery helper, documented CLI options
 and exit codes, and required fields in versioned reports. Within 1.x, new
 options and optional fields may be added. Consumers should tolerate unknown

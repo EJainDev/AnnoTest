@@ -1,0 +1,49 @@
+name: Native portability tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            compiler: g++-16
+            shell: bash
+          - os: windows-latest
+            compiler: g++
+            shell: msys2 {0}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - name: Install Homebrew toolchain
+        if: runner.os == 'macOS'
+        run: brew install gcc cmake ninja python
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-python
+      - name: Build and run native integration and compile-failure tests
+        shell: ${{ matrix.shell }}
+        run: |
+          set -eu
+          cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} \
+            -DBUILD_TESTS=ON -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF
+          cmake --build build/native --parallel 2
+          ctest --test-dir build/native --no-tests=error --output-on-failure \
+            --output-junit "$PWD/build/native/native.xml"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ matrix.os }}
+          path: build/native/native.xml

@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <csignal>
 #include <cstdlib>
 
@@ -228,6 +229,95 @@ struct[[= tag<"unit">{}]] ParityTests : Base {
                         std::vector{1, 2, 3, 4}, std::vector<int>{}})
       assert_false(matcher(values).matched);
   }
+  [[= test{}]] void exhaustive_unordered_matching() {
+    // Each bit says whether one predicate accepts one item. Enumerate every
+    // 3x3 relation, including conflicts where all items have a candidate
+    // but no distinct assignment exists.
+    for (unsigned mask = 0; mask < 512; ++mask) {
+      auto accepts = [mask](int slot, int item) {
+        return (mask & (1u << (3 * slot + item))) != 0;
+      };
+      auto predicate = [&](int slot) {
+        return satisfies([=](int item) { return accepts(slot, item); });
+      };
+      auto matcher = unordered_elements_are(predicate(0), predicate(1), predicate(2));
+      std::array items{0, 1, 2};
+      bool possible = false;
+      do {
+        possible |= accepts(0, items[0]) && accepts(1, items[1]) && accepts(2, items[2]);
+      } while (std::next_permutation(items.begin(), items.end()));
+
+      do {
+        if (matcher(items).matched != possible)
+          fail(std::format("mask {:09b}, order {}{}{}, expected {}", mask, items[0],
+                           items[1], items[2], possible));
+      } while (std::next_permutation(items.begin(), items.end()));
+    }
+  }
+  [[= test{}]] void numeric_matcher_thresholds() {
+    assert_true(near(-4LL, 0LL, 1LL)(-2LL).matched);
+    assert_true(near(-4LL, 0LL, 1LL)(0LL).matched);
+    assert_false(near(4LL, 0LL, 1LL)(-2LL).matched);
+    assert_true(near(4LL, 2LL)(2LL).matched);
+    assert_false(near(4LL, 4LL)(-1LL).matched);
+    assert_false(near(4LL, 2LL)(-1LL).matched);
+    assert_equal(1u, capture_failures([] { assert_near(1LL, 1LL, -1LL); }).size());
+    const auto low = std::numeric_limits<long long>::min();
+    const auto high = std::numeric_limits<long long>::max();
+    for (auto [a, b] : {std::pair{low, high}, std::pair{high, low}}) {
+      auto failures = capture_failures([&] { expect_near(a, b, 1LL); });
+      assert_equal(1u, failures.size());
+      assert_equal(failure_types::expectation, failures.front().type);
+      auto fatal = capture_failures([&] { assert_near(a, b, 1LL, "limits"); });
+      assert_equal(1u, fatal.size());
+      assert_equal(failure_types::assertion, fatal.front().type);
+      assert_that(fatal.front().message, has_substr("limits"));
+      assert_false(near(a, 1LL)(b).matched);
+      assert_false(near(a, 0LL, 1LL)(b).matched);
+      assert_true(near(a, 0LL, 2LL)(b).matched);
+    }
+    const auto largest = std::numeric_limits<double>::max();
+    const auto max_unsigned = std::numeric_limits<unsigned long long>::max();
+    assert_near(max_unsigned, max_unsigned - 1, 1u);
+    expect_near(low, high, max_unsigned);
+    assert_false(near(max_unsigned, 0ULL)(-1).matched);
+    assert_true(near(0u, 0u, 1u)(low).matched);
+    assert_false(near(-1, 0)(max_unsigned).matched);
+    assert_true(near(-1, 1)(0ULL).matched);
+    assert_true(near(1, 0)(1ULL).matched);
+    assert_false(near(-1, 1)(1ULL).matched);
+    assert_true(near(1ULL, 2ULL)(-1).matched);
+    assert_true(near(1ULL, 0ULL)(1).matched);
+    assert_false(near(1ULL, 1ULL)(-1).matched);
+    assert_near(-1LL, 1LL, 2ULL);
+    assert_near(1LL, 1LL, 0ULL);
+    assert_true(near(1.0f, 0.25f)(1.25).matched);
+    assert_false(near(1.0f, 0.25f)(std::nextafter(1.25, 2.0)).matched);
+    assert_false(near(largest, 0.0, 1.5)(-largest).matched);
+    assert_true(near(largest, 0.0, 2.0)(-largest).matched);
+    // Exact binary fractions keep the inclusive boundary unambiguous.
+    for (double sign : {-1.0, 1.0}) {
+      auto outside = sign * std::nextafter(8.0, 9.0);
+      assert_true(near(sign * 7, 1.0)(sign * 8).matched);
+      assert_false(near(sign * 7, 1.0)(outside).matched);
+      assert_true(near(sign * 7, 0.0, 0.125)(sign * 8).matched);
+      assert_true(near(sign * 8, 0.0, 0.125)(sign * 7).matched);
+      assert_false(near(sign * 7, 0.0, 0.125)(outside).matched);
+      assert_false(near(outside, 0.0, 0.125)(sign * 7).matched);
+    }
+    // In increasing order, including the transition through signed zero.
+    const double tiny = std::numeric_limits<double>::denorm_min();
+    for (auto values : {std::array{-2 * tiny, -tiny, 0.0, tiny, 2 * tiny},
+                        std::array{0x1.ffffffffffffep-1, 0x1.fffffffffffffp-1, 1.0,
+                                   0x1.0000000000001p0, 0x1.0000000000002p0}}) {
+      for (int i = 0; i < 5; ++i)
+        for (int j = 0; j < 5; ++j)
+          for (int limit = 0; limit <= 4; ++limit)
+            if (ulp_near(values[i], limit)(values[j]).matched != (std::abs(i - j) <= limit))
+              fail(std::format("ULP mismatch for {} and {} at limit {}", values[i], values[j],
+                               limit));
+    }
+  }
   [[= test{}]] void fatal_failure_inspection_boundaries() {
     std::function<void()> body;
     auto check = [&](bool fatal) {
@@ -392,6 +482,38 @@ struct Listener : test_listener {
       throw std::runtime_error("Unbalanced listener events");
   }
 };
+// Keep this suite free of listeners and fixture hooks to exercise compact reporting.
+struct ConsoleFixture {
+  [[= Fast{}]] void tagged() {}
+  [[= test{}]] void plain() {}
+  [[ = test{}, = parameterize{parameters(1), parameters(2)} ]] void values(int) {}
+  [[ = test{}, = parameterize{parameters(3)} ]] void custom(int) {
+    record_property("parameters", "override");
+  }
+  [[= test{}]] void property() {
+    record_property("key", "value");
+    if (std::string_view(std::getenv("ANNOTEST_SCENARIO")) == "late-console") {
+      struct Observer : test_listener {
+        void on_run_end(std::span<const test_result> results) override {
+          for (const auto& result : results) {
+            std::print("seen {}", result.name);
+            for (const auto& [key, value] : result.properties)
+              std::print(" {}={}", key, value);
+            std::println();
+          }
+        }
+      };
+      add_listener(std::make_shared<Observer>());
+    }
+  }
+  [[= test{}]] void output() { std::println("stdout marker"); }
+  [[= test{}]] void error() { std::println(stderr, "stderr marker"); }
+  [[= test{}]] void skipped() { skip("console skip"); }
+  [[= test{}]] void failed() { fail("console failure"); }
+};
+struct FactoryFixture {
+  [[ = test{.disabled = true}, = test_factory<&generated>{} ]] void factory() {}
+};
 int main(int argc, char** argv) {
   // An independently failing child executable exercises the runner's protocol
   // validation. Parent invocations retain normal discovery and execution.
@@ -461,8 +583,13 @@ int main(int argc, char** argv) {
     }
   }
 
-  add_listener(std::make_shared<Listener>());
   auto scenario = std::getenv("ANNOTEST_SCENARIO");
+  if (scenario && std::string_view(scenario) == "factory")
+    return run_tests<FactoryFixture>(argc, argv);
+  if (scenario && (std::string_view(scenario) == "console" ||
+                   std::string_view(scenario) == "late-console"))
+    return run_tests<ConsoleFixture>(argc, argv);
+  add_listener(std::make_shared<Listener>());
   if (scenario && std::string_view(scenario) == "basic")
     return run_tests<BasicFixture>(argc, argv);
   if (scenario && std::string_view(scenario) == "duplicate")

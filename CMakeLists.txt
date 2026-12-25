@@ -53,11 +53,11 @@ block(SCOPE_FOR VARIABLES)
   if(NOT TARGET structural_tuple::structural_tuple)
     add_library(structural_tuple::structural_tuple ALIAS structural_tuple)
   endif()
-  # SerialXML v1.0.4 still advertises 1.0.3 in its CMake package.
+  # SerialXML v1.0.4.1 corrects the CMake package version to 1.0.4.
   FetchContent_Declare(
     serial_xml
     GIT_REPOSITORY https://github.com/EJainDev/SerialXML.git
-    GIT_TAG 9c008ea2140356870b86b9b29d5cacf106844fb9)
+    GIT_TAG 3af6d47b328e2ff451244852b191a56762109a18)
   FetchContent_MakeAvailable(serial_xml)
 
 endblock()

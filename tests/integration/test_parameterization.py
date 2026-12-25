@@ -1,7 +1,35 @@
+import random
+
 from support import RunnerTest
 
 
 class ParameterizationTests(RunnerTest):
+    def test_seeded_selection_keeps_arguments_and_fixture_state(self):
+        rng = random.Random(73991)
+        groups = {"values": ["value 1", "value 2", "value 3"],
+                  "types": ["type int", "type double"],
+                  "dual": ["dual 7", "dual 2.5"],
+                  "named values": ["named 4", "named 5"]}
+        outputs = {f"{base}.{i}": message for base, messages in groups.items()
+                   for i, message in enumerate(messages, 1)}
+        for seed in range(12):
+            choices = rng.choices([*outputs, *groups], k=8)
+            choices.append(choices[0])
+            selected = {name for name in outputs
+                        if name in choices or name.rsplit(".", 1)[0] in choices}
+            with self.subTest(seed=seed, choices=choices):
+                options = ["--shuffle", "--seed", str(seed), "--repeat", "2"]
+                if seed % 3 == 0:
+                    options += ["--jobs", "3"]
+                names = ["ParameterizationTests." + choice for choice in choices]
+                _, root = self.report("ParameterizationTests", names, options=options)
+                cases = root.findall("testcase")
+                self.assertCountEqual([case.attrib["name"] for case in cases], list(selected) * 2)
+                for case in cases:
+                    message = outputs[case.attrib["name"]]
+                    self.assertEqual(case.findtext("system-out").splitlines(),
+                                     ["setup 1", message, "cleanup 1"])
+
     def test_numeric_aliases_do_not_collide_with_concrete_cases(self):
         for name in ("canonical.0", "canonical.01", "canonical.3", "canonical.1x",
                      "canonical.", "canonical.999999999999999999999999"):

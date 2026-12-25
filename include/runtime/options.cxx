@@ -273,6 +273,24 @@ runner_options parse_options(int argc, char** argv) {
     }
   }
 
+  if (!options.xml_output.empty() && !options.json_output.empty()) {
+    auto destination = [](const std::string& name) {
+      return std::filesystem::path(std::u8string(name.begin(), name.end()));
+    };
+    auto xml = destination(options.xml_output);
+    auto json = destination(options.json_output);
+    std::error_code ec;
+    // equivalent handles hard links. Resolve the parent even for new files.
+    auto resolved = [](const std::filesystem::path& path) {
+      std::error_code error;
+      auto absolute = std::filesystem::absolute(path, error);
+      if (error) return path;
+      auto canonical = std::filesystem::weakly_canonical(absolute, error);
+      return error ? absolute.lexically_normal() : canonical;
+    };
+    if (std::filesystem::equivalent(xml, json, ec) || resolved(xml) == resolved(json))
+      error("--xml-output and --json-output require different files");
+  }
   if (options.shard_index >= options.shard_count)
     error("--shard-index must be less than --shard-count");
   if (options.jobs > 256 || options.repeat > 1000000)

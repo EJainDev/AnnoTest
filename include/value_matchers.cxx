@@ -41,10 +41,24 @@ auto near(T expected, T absolute, T relative = T{}) {
   if (absolute < T{} || relative < T{}) throw std::invalid_argument("Negative numeric tolerance");
   return satisfies(
       [=](auto value) {
-        if (value == expected) return true;
-        if (!std::isfinite(value) || !std::isfinite(expected)) return false;
-        return std::abs(value - expected) <=
-               std::max(absolute, relative * std::max(std::abs(value), std::abs(expected)));
+        if constexpr (std::integral<T> && std::integral<decltype(value)>) {
+          // A distance is at most twice the larger magnitude. A factor of
+          // one suffices exactly when the operands don't straddle zero.
+          return within_tolerance(value, expected, absolute) || relative > 1 ||
+                 (relative == 1 && (value == 0 || expected == 0 || (value < 0) == (expected < 0)));
+        } else {
+          using Number = std::common_type_t<T, decltype(value)>;
+          Number a = value, b = expected;
+          if (a == b) return true;
+          if (!std::isfinite(a) || !std::isfinite(b)) return false;
+          auto difference = std::abs(a - b);
+          auto scale = std::max(std::abs(a), std::abs(b));
+          if (difference <= absolute) return true;
+          // Avoid accepting infinity <= infinity when both operations overflow.
+          if (std::isinf(difference))
+            return std::abs(a / scale - b / scale) <= relative;
+          return difference <= relative * scale;
+        }
       },
       "within numeric tolerance");
 }

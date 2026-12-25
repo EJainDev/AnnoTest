@@ -2,6 +2,25 @@ from support import RunnerTest
 
 
 class LifecycleTests(RunnerTest):
+    def test_setup_and_body_failure_precedence(self):
+        for backend in ([], ["--jobs", "2"]):
+            for mode, phases in (("setup_assertion", ["before_each"]),
+                                 ("setup_expectation", ["before_each", "test"])):
+                with self.subTest(backend=backend, mode=mode):
+                    _, root = self.report("LifecycleTests", ["LifecycleTests.assertion_fail"],
+                                          1, mode, ["--repeat", "3", *backend])
+                    self.assertEqual(root.attrib["failures"], "3")
+                    for case in root.findall("testcase"):
+                        failures = case.findall("failure")
+                        self.assertEqual([f.attrib["phase"] for f in failures], phases)
+                        self.assertEqual([f.attrib["type"] for f in failures],
+                                         ["assertion"] if len(phases) == 1 else
+                                         ["expectation", "assertion"])
+                        lines = case.findtext("system-out").splitlines()
+                        self.assertEqual(lines.count("setup 1"), 1)
+                        self.assertEqual(lines.count("cleanup 1"), 1)
+                        self.assertEqual(lines[-1], "cleanup 1")
+
     def test_repeated_fixture_unwinds_after_body_and_cleanup_exceptions(self):
         for execution in ([], ["--isolate"], ["--jobs", "2"]):
             with self.subTest(execution=execution):

@@ -75,6 +75,7 @@ def main():
         names = {test['name'] for test in json.loads(listing.stdout)['tests']}
         expected = {'ConsumerTests.arithmetic', 'ConsumerTests.contract handler',
                     'ConsumerTests.death check with spaces',
+                    'ConsumerTests.public_matchers_and_failure_capture',
                     'ConsumerTests.parameters_work.1', 'ConsumerTests.parameters_work.2'}
         if names != expected:
             raise RuntimeError(f'{mode} discovery mismatch: {names}')

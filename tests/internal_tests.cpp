@@ -105,6 +105,8 @@ extern "C++" int main(int argc, char** argv) {
             "\\u{d800}\\u{dfff}\\u{110000}");
     require(string_bytes<char16_t>(u"\xd800x\xdfff") == "\\u{d800}x\\u{dfff}");
     require(string_bytes<char16_t>(u"\xd800") == "\\u{d800}");
+    require(string_bytes<char16_t>(u"\xdbff\ue000") == "\\u{dbff}\xee\x80\x80");
+    require(string_bytes<char32_t>(U"\ue000") == "\xee\x80\x80");
     const std::array<char32_t, 2> zero{0, 'A'};
     require(string_bytes<char32_t>({zero.data(), zero.size()}) == std::string("\0A", 2));
   } else if (name == "optional_failure_fields") {

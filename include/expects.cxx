@@ -95,7 +95,7 @@ void expect_false(auto value, const std::source_location& loc = std::source_loca
 template <typename T, typename U, typename K = std::common_type_t<T, U>>
 void expect_near(T expected, U actual, K tol = static_cast<K>(0.001),
                  const std::source_location& loc = std::source_location::current()) {
-  if (!(std::abs(expected - actual) <= tol)) {
+  if (!within_tolerance(expected, actual, tol)) {
     add_failure_expect(diagnostic_format("Expectation failed: expected {}, got {} within {}",
                                          expected, actual, tol),
                        loc);

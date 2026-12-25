@@ -6,6 +6,30 @@ from support import RunnerTest
 
 
 class ReportingTests(RunnerTest):
+    def test_report_destinations_must_be_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report"
+
+            def run(other):
+                return self.run_binary("FeatureTests", ["--xml-output", str(path),
+                    "--json-output", str(other), "--test-name", "FeatureTests.passing"])
+
+            for alias in (path, path.parent / ".." / path.parent.name / path.name):
+                with self.subTest(alias=alias):
+                    result = run(alias)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("require different files", result.stdout + result.stderr)
+                    self.assertFalse(path.exists())
+            path.write_text("original")
+            link = path.with_suffix(".link")
+            link.hardlink_to(path)
+            self.assertEqual(run(link).returncode, 1)
+            self.assertEqual(path.read_text(), "original")
+            other = path.with_suffix(".json")
+            self.assertEqual(run(other).returncode, 0)
+            self.assertEqual(ET.parse(path).getroot().tag, "testsuite")
+            self.assertTrue(other.is_file())
+
     def test_complete_failure_report(self):
         _, root, case = self.single_case("BehaviorTests", "explicit_source_location", 1)
         # Only time, timestamp, absolute source prefix, and stack frames vary.

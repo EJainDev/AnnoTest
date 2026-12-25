@@ -37,6 +37,27 @@ Execution checks compare XML and JSON for mixed passing, failing, error, and
 skipped results, verify condition context across repetitions and workers, and
 check continuation after worker crashes and timeouts.
 
+For a focused regression run after building, use
+`ctest --test-dir build -R 'test_parity|capture.faults' --output-on-failure`.
+The parity tests compare wildcard selection with Python's matching rules for
+the shared pattern syntax, and unordered matching with an exhaustive search
+over all three-by-three compatibility matrices. Numeric checks exercise signed
+extremes, mixed signs, adjacent floats and relative tolerances. Console tests
+run without listeners or report files so the compact execution path is tested
+independently of XML and JSON reporting.
+
+On Linux, `capture.faults` injects interrupted and short reads, size changes
+and stream creation failures. It checks binary output, file offsets and open
+descriptor counts using `/proc/self/fd`. The manual Native portability tests
+workflow runs the suite on macOS and Windows and saves CTest results as JUnit.
+
+Run `ctest --test-dir build -L flow --output-on-failure` for the execution
+order checks. They compare an independent trace of setup, body and cleanup
+with the XML outcomes and process status. They exercise all 36 pairs of
+enabled fixture tests with reversed, duplicated selectors.
+
+## Coverage and packaging
+
 The coverage audit is `tools/coverage_audit.py`. Linux CI enforces `--minimum-percent 95`
 and uploads its JSON report. The default threshold is 100%; `--report-only` disables
 the threshold for local inspection. It measures reachable runtime

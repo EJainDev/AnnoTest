@@ -389,6 +389,12 @@ void run_state::run_suite(execution_suite& suite, int argc, char** argv) {
       for (auto& worker : workers) {
         auto entry = worker.immediate ? std::move(*worker.immediate) : worker.result.get();
         active_context = worker.context.get();
+        // Worker output is captured. Brief mode still promises failure diagnostics.
+        if (options.brief && entry.failed) {
+          std::println("{}: Failed", worker.test->name);
+          for (const auto& failure : entry.failures)
+            std::println(std::cerr, "{}", failure.cdata);
+        }
         if (worker.isolated)
           for (const auto& failure : entry.failures)
             notify_listeners("on_assertion", [&](test_listener& listener) {

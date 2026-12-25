@@ -220,7 +220,10 @@ class FeatureTests(RunnerTest):
 
     def test_isolated_breakpoint_occurs_in_parent(self):
         if os.name=='nt': self.skipTest('POSIX signal handler')
-        self.invoke(['FeatureTests.details'],1,options=['--isolate','--break-on-failure'],env={'ANNOTEST_HANDLE_BREAK':'1'})
+        for backend in (['--isolate'], ['--jobs', '2'], ['--timeout', '10']):
+            with self.subTest(backend=backend):
+                self.invoke(['FeatureTests.details'], 1, options=[*backend, '--break-on-failure'],
+                            env={'ANNOTEST_HANDLE_BREAK': '1'})
 
     def test_runtime_registration_accepts_move_only_callables(self):
         self.invoke(scenario='registered-move-only')

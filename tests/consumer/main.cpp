@@ -18,6 +18,19 @@ struct ConsumerTests {
     assert_true(ready);
     assert_equal(4, 2 + 2);
   }
+  [[= test{}]] void public_matchers_and_failure_capture() {
+    assert_true(ready);
+    assert_near(0u, 1u, 1u);
+    assert_that(std::vector{1, 2}, unordered_elements_are(gt(0), eq(1)));
+    auto failures = capture_failures([] {
+      expect_near(1u, 3u, 1u, "outside tolerance");
+      assert_that(3, eq(2));
+    });
+    assert_equal(2u, failures.size());
+    assert_equal(failure_types::expectation, failures.front().type);
+    assert_that(failures.front().message, has_substr("outside tolerance"));
+    assert_equal(failure_types::assertion, failures.back().type);
+  }
 
   [[= test<"contract handler">{}]] void contract_handler() {
     assert_equal(-1, assert_contract_violation([] { return positive(-1); }));

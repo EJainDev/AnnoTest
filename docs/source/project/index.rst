@@ -8,6 +8,7 @@ Resources for working on AnnoTest itself.
 
    compatibility
    migration
+   junit
    /testing
    contributing
 

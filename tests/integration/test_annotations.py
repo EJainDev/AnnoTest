@@ -1,7 +1,37 @@
+import json
+
 from support import RunnerTest
 
 
 class AnnotationTests(RunnerTest):
+    def test_run_disabled_preserves_os_constraints(self):
+        listing = self.run_binary("AnnotationTests", ["--list-json"])
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        suite, = json.loads(listing.stdout)["suites"]
+        tests = {case["name"]: case for case in suite["tests"]}
+        self.assertEqual(len(tests), len(suite["tests"]))
+        self.assertTrue(tests["disabled"]["disabled"])
+        self.assertEqual(tests["disabled"]["skip_reason"], "")
+        reasons = {"required_other": "Required operating system unavailable",
+                   "disallowed_current": "Operating system disallowed",
+                   "os_values.2": "Operating system disallowed"}
+        for name, reason in reasons.items():
+            self.assertFalse(tests[name]["disabled"])
+            self.assertEqual(tests[name]["skip_reason"], reason)
+        names = ["AnnotationTests." + name for name in ("disabled", *reasons)]
+        for backend in ([], ["--jobs", "2"]):
+            with self.subTest(backend=backend):
+                _, root = self.report("AnnotationTests", names, code=1,
+                                      options=["--run-disabled", *backend])
+                cases = {case.attrib["name"]: case for case in root.findall("testcase")}
+                self.assertEqual(set(cases), {"disabled", *reasons})
+                self.assertEqual(root.attrib["tests"], "4")
+                self.failure(cases["disabled"], "assertion")
+                self.assertIsNone(cases["disabled"].find("skipped"))
+                for name, reason in reasons.items():
+                    self.assertEqual(cases[name].find("skipped").attrib["message"], reason)
+                    self.assertIsNone(cases[name].find("failure"))
+
     def test_names_defaults_static_and_const(self):
         for name in ("implicit_name", "custom name", "defaults", "static_method", "const_method"):
             with self.subTest(name=name):

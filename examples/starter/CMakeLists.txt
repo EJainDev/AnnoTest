@@ -13,7 +13,7 @@ if(CMAKE_VERSION VERSION_LESS 4.4)
 endif()
 
 enable_testing()
-find_package(AnnoTest CONFIG REQUIRED)
+find_package(AnnoTest 1.0.0 EXACT CONFIG REQUIRED)
 add_executable(arithmetic_tests main.cpp)
 target_link_libraries(arithmetic_tests PRIVATE annotest::annotest)
 annotest_discover_tests(arithmetic_tests)

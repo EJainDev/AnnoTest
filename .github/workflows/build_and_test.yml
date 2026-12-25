@@ -60,12 +60,23 @@ jobs:
                   env: |
                       PACKAGE_RELEASE=${{ inputs.package || false }}
                       RELEASE_TAG=${{ github.ref_name }}
+                      SOURCE_SHA=${{ github.sha }}
                   runCmd: |
                       set -eu
                       cmake --preset test-release-gcc-16-1 \
                         -DBUILD_EXAMPLES=ON \
                         -DCMAKE_INSTALL_INCLUDEDIR=include/annotest-sdk \
                         -DCMAKE_INSTALL_LIBDIR=lib/annotest-sdk
+                      {
+                        echo "AnnoTest $SOURCE_SHA"
+                        g++ --version
+                        cmake --version
+                        for dep in serial_xml structural_tuple; do
+                          printf '%s ' "$dep"
+                          git -C "build/test-release/_deps/$dep-src" rev-parse HEAD
+                        done
+                      } > build/test-release/provenance.txt
+                      cat build/test-release/provenance.txt
                       cmake --build --preset build-test-release --parallel 2
                       ctest --test-dir build/test-release --output-on-failure --no-tests=error \
                         --parallel 2 --output-junit test-results.xml
@@ -104,6 +115,14 @@ jobs:
                         ctest --test-dir "$smoke/build" --no-tests=error --output-on-failure
                         (cd dist && sha256sum "$archive" > SHA256SUMS)
                       fi
+
+            - name: Build provenance
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: build-provenance
+                  path: build/test-release/provenance.txt
+                  if-no-files-found: error
 
             - name: Test Report
               if: ${{ !cancelled() }}
