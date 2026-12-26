@@ -1,20 +1,26 @@
-# AnnoTest
-
-![AnnoTest — annotation-based testing for C++26](docs/source/_static/AnnoTest.png)
+<p align="center">
+  <img src="docs/source/_static/AnnoTest.png" width="460" alt="AnnoTest — annotation-based testing for C++26">
+</p>
 
 [![Build and Test](https://github.com/EJainDev/AnnoTest/actions/workflows/build_and_test.yml/badge.svg)](https://github.com/EJainDev/AnnoTest/actions/workflows/build_and_test.yml)
-[![Documentation](https://readthedocs.org/projects/annotest/badge/?version=stable)](https://annotest.readthedocs.io/)
+[![Documentation](https://readthedocs.org/projects/anno-test/badge/?version=latest)](https://anno-test.readthedocs.io/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgray)](LICENSE)
 
-AnnoTest is a C++26 unit testing library built with reflection, annotations, and modules.
-Mark public methods in a suite with `[[= test{}]]`, then explicitly run the suite:
+**Unit testing for C++26 without test macros.** Mark a public method with
+`[[= test{}]]`. Pick the suite in `main` and the compiler discovers its tests.
+
+[Run your first test](https://anno-test.readthedocs.io/en/latest/usage/getting_started.html) ·
+[Benchmarks](#console-runtime-benchmarks) ·
+[API reference](https://anno-test.readthedocs.io/en/latest/api/index.html)
 
 ```cpp
 import annotest;
 using namespace annotest;
 
 struct ArithmeticTests {
-    [[= test{}]] void addition() { assert_equal(4, 2 + 2); }
+    [[= test{}]] void addition() {
+        assert_equal(4, 2 + 2);
+    }
 };
 
 int main(int argc, char** argv) {
@@ -22,14 +28,35 @@ int main(int argc, char** argv) {
 }
 ```
 
-The runner discovers annotated methods at compile time. It supports named and disabled
-suites/tests, per-test and suite hooks, value and template parameterization, fatal assertions,
-nonfatal expectations, exception checks, process death checks, and XML reports.
+```text
+Running tests in suite ArithmeticTests
+addition: Passed
+```
 
-Try the [starter project](examples/starter/), follow the [JUnit and GoogleTest migration guide](docs/source/project/migration.rst),
-or check [compatibility and known gaps](docs/source/project/compatibility.rst).
+## Console runtime benchmarks
+
+**240 regular tests in 2.003 ms**, including startup and shutdown. Each timing
+is the median of 480 launches on Linux x86-64 with GCC 16.1 in
+Release mode. The comparison used GoogleTest 1.18.0.
+
+| Workload | AnnoTest | GoogleTest | Time saved vs GoogleTest |
+|---|---:|---:|---:|
+| Regular | 2.003 ms | 2.417 ms | 17.1% |
+| Parameterized | 2.085 ms | 2.500 ms | 16.6% |
+| 1 MiB output per case | 11.129 ms | 11.578 ms | 3.9% |
+
+Both frameworks wrote directly to `/dev/null`. The output workload wrote
+240 MiB per launch. Terminal rendering, `--capture`, and report generation
+can change these timings. See the [benchmark guide](benchmarks/) for build commands and
+the [performance documentation](https://anno-test.readthedocs.io/en/latest/performance.html) for the timing method.
 
 ## Getting started
+
+[Build the starter project](examples/starter/) or bring over a suite from
+[GoogleTest](https://anno-test.readthedocs.io/en/latest/project/migration.html)
+or [JUnit Jupiter](https://anno-test.readthedocs.io/en/latest/project/junit.html).
+Check [compatibility and known gaps](docs/source/project/compatibility.rst)
+before choosing a toolchain.
 
 The [dev container](.devcontainer/devcontainer.json) includes GCC 16.2,
 CMake 4.4.3, Ninja, and Python 3 for the self-tests.
@@ -38,7 +65,7 @@ CMake 4.4.3, Ninja, and Python 3 for the self-tests.
 2. Clone this repository and open its root folder in VS Code.
 3. Run **Dev Containers: Reopen in Container** from the Command Palette.
 4. Once the container opens, start a new VS Code terminal in the repository root.
-   Follow [Write and run your first test](docs/source/usage/getting_started.rst)
+   Follow [Write and run your first test](https://anno-test.readthedocs.io/en/latest/usage/getting_started.html)
    or [build and run](#build-and-run) the repository tests. The first configuration
    needs network access to fetch dependencies.
 
@@ -119,7 +146,7 @@ use CTest to run the self-test suite.
 
 ## Examples
 
-Follow the [five-lesson tutorial](https://annotest.readthedocs.io/en/latest/tutorials/index.html)
+Follow the [five-lesson tutorial](https://anno-test.readthedocs.io/en/latest/tutorials/index.html)
 for a progressive introduction. Its four later checkpoints are in
 [`examples/tutorials`](examples/tutorials).
 
@@ -263,23 +290,6 @@ Skipped tests have individual
 process-wide. Use `--jobs N` for concurrent subprocess execution; concurrent or
 recursive in-process runner calls are rejected.
 
-## Console runtime benchmarks
-
-With 240 cases per executable, AnnoTest finished sooner than GoogleTest 1.18.0
-in **1,386 of 1,440 paired runs**. Each time below is the median of 480
-Release launches across two CPU cores, including startup and shutdown.
-
-| Workload | AnnoTest | GoogleTest | Time saved vs GoogleTest |
-|---|---:|---:|---:|
-| Regular | 2.003 ms | 2.417 ms | 17.1% |
-| Parameterized | 2.085 ms | 2.500 ms | 16.6% |
-| 1 MiB output per case | 11.129 ms | 11.578 ms | 3.9% |
-
-Both frameworks wrote directly to `/dev/null`. The output workload wrote
-240 MiB per launch. Terminal rendering, `--capture`, and report generation
-can change these timings. See the [benchmark guide](benchmarks/) for build commands and
-the [performance documentation](docs/source/performance.rst) for the timing method.
-
 ## CMake integration
 
 This consumer project assumes a checkout of this source revision at `../AnnoTest`,
@@ -388,7 +398,7 @@ Set `annotest_discover_tests(my_tests DISCOVERY_TIMEOUT 60)` to change the defau
 
 ## Documentation and contributing
 
-See the [documentation](https://annotest.readthedocs.io/), runnable examples above,
+See the [documentation](https://anno-test.readthedocs.io/), runnable examples above,
 and [self-test guide](tests/README.md). Build the documentation locally with:
 
 ```sh

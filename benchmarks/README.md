@@ -4,7 +4,7 @@ Compare AnnoTest and GoogleTest using matching regular, value-parameterized, and
 output-heavy tests at 1, 24, 72, and 240 cases. The
 [project README](../README.md#console-runtime-benchmarks) summarizes the
 [240-case console results](../docs/source/console-times.csv) for AnnoTest and
-GoogleTest 1.18.0. The [performance documentation](../docs/source/performance.rst)
+GoogleTest 1.18.0 on Linux x86-64 with GCC 16.1. The [performance documentation](../docs/source/performance.rst)
 describes the balanced timing experiment and how to pin the GoogleTest source
 for the standard benchmark matrix.
 

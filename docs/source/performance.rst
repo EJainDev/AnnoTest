@@ -53,7 +53,7 @@ including startup and shutdown. Percentages use unrounded medians.
 Both frameworks ran with stdout redirected to ``/dev/null``. The output workload wrote 240 MiB per launch. These results
 exclude terminal rendering, output capture and report generation.
 
-The comparison used Linux x86-64 Release builds with GCC 17 experimental
+The comparison used Linux x86-64 Release builds with GCC 16.1
 and ``-O3 -DNDEBUG``. Each workload ran on logical CPU 3 and then CPU 8,
 on separate physical cores. On each CPU, one warmup block preceded 40
 measured blocks. Each block ran all six orderings of AnnoTest, GoogleTest and a third control executable
