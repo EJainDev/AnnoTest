@@ -486,6 +486,24 @@ class ParityTests(RunnerTest):
                                 'seen values.2 parameters=(2) repetition=1',
                                 'seen property key=value repetition=1'])
 
+    def test_runtime_properties_round_trip_for_late_listener_and_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'properties.json'
+            result = self.run_binary('ParityTests', ['--json-output', str(path)],
+                                     scenario='properties')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            cases = json.loads(path.read_text(encoding='utf-8'))['suites'][0]['tests']
+            self.assertEqual([case['name'] for case in cases], ['row.small', 'row.large'])
+            for case, key, value in zip(cases, ['label', 'path'], [r'café\input', r'a\b"c']):
+                self.assertIn({'name': key, 'value': value}, case['properties'])
+                self.assertIn(f"{case['name']} {key}={value}", result.stdout.splitlines())
+
+    def test_compact_passes_above_reservation_limit(self):
+        result = self.run_binary('ParityTests', ['--brief', '--repeat', '16385',
+                                 '--test-name', 'ConsoleFixture.values'], scenario='console')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('Tests: 32770, failures: 0, skipped: 0'), 1)
+
     def test_compact_first_case(self):
         for name in ('output', 'error', 'custom', 'property', 'skipped', 'failed'):
             with self.subTest(name=name):

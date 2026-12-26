@@ -514,6 +514,28 @@ struct ConsoleFixture {
 struct FactoryFixture {
   [[ = test{.disabled = true}, = test_factory<&generated>{} ]] void factory() {}
 };
+
+struct RuntimeProperties {
+  [[ = test{}, = parameter_source<&numbers>{} ]] void row(int first, int second) {
+    assert_equal(first * 2, second);
+    if (first == 1) {
+      // A runtime provider supplies metadata separately from user properties.
+      record_property("label",
+                      "café\\input");
+    } else {
+      struct Observer : test_listener {
+        void on_run_end(std::span<const test_result> results) override {
+          for (const auto& result : results)
+            for (const auto& [key, value] : result.properties)
+              std::println("{} {}={}", result.name, key, value);
+        }
+      };
+      add_listener(std::make_shared<Observer>());
+      record_property("path", R"(a\b"c)");
+    }
+  }
+};
+
 int main(int argc, char** argv) {
   // An independently failing child executable exercises the runner's protocol
   // validation. Parent invocations retain normal discovery and execution.
@@ -584,6 +606,8 @@ int main(int argc, char** argv) {
   }
 
   auto scenario = std::getenv("ANNOTEST_SCENARIO");
+  if (scenario && std::string_view(scenario) == "properties")
+    return run_tests<RuntimeProperties>(argc, argv);
   if (scenario && std::string_view(scenario) == "factory")
     return run_tests<FactoryFixture>(argc, argv);
   if (scenario && (std::string_view(scenario) == "console" ||

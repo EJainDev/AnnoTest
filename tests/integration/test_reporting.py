@@ -30,6 +30,20 @@ class ReportingTests(RunnerTest):
             self.assertEqual(ET.parse(path).getroot().tag, "testsuite")
             self.assertTrue(other.is_file())
 
+    def test_report_alias_with_unresolvable_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            loop = Path(directory) / 'loop'
+            try:
+                loop.symlink_to(loop, target_is_directory=True)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"Cannot create directory symlink: {error}")
+            result = self.run_binary("FeatureTests", [
+                "--xml-output", str(loop / "report"),
+                "--json-output", str(loop / "child" / ".." / "report"),
+                "--test-name", "FeatureTests.passing"])
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("require different files", result.stdout + result.stderr)
+
     def test_complete_failure_report(self):
         _, root, case = self.single_case("BehaviorTests", "explicit_source_location", 1)
         # Only time, timestamp, absolute source prefix, and stack frames vary.
