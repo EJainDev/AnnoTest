@@ -58,8 +58,7 @@ or [JUnit Jupiter](https://anno-test.readthedocs.io/en/latest/project/junit.html
 Check [compatibility and known gaps](docs/source/project/compatibility.rst)
 before choosing a toolchain.
 
-The [dev container](.devcontainer/devcontainer.json) includes GCC 16.2,
-CMake 4.4.3, Ninja, and Python 3 for the self-tests.
+Choose the [GCC 16.2.0](.devcontainer/gcc/devcontainer.json) or [Bloomberg Clang](.devcontainer/clang/devcontainer.json) dev container. Both provide CMake 4.4.3, Ninja and Python 3.
 
 1. Start Docker with Linux x86-64 container support and install the **Dev Containers** extension in VS Code.
 2. Clone this repository and open its root folder in VS Code.
@@ -69,19 +68,44 @@ CMake 4.4.3, Ninja, and Python 3 for the self-tests.
    or [build and run](#build-and-run) the repository tests. The first configuration
    needs network access to fetch dependencies.
 
+### Check both compilers
+
+Select each container in turn. In its terminal, use a separate build tree for each compiler.
+
+```sh
+out="build/check-$CXX"
+cmake -S . -B "$out" -G Ninja -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON
+cmake --build "$out" -j2
+ctest --test-dir "$out" --output-on-failure
+```
+
+The Bloomberg image uses libc++ and `-stdlib=libc++ -freflection-latest`.
+Its library lacks C++26 contracts. When `ANNOTEST_HAS_CONTRACTS` is zero,
+the contract assertion and expectation helpers, custom handler, contract fixture,
+contract example and consumer handler case are unavailable. Native backtraces
+replace `std::stacktrace` where necessary. Give annotated factories an explicit
+return type such as `std::vector<dynamic_case>`. The pinned Clang fork omits
+members with deduced return types from `std::meta::members_of`, so factories
+declared with a deduced `auto` return type can silently disappear from discovery.
+
+To use an existing SerialXML 1.0.5 install, add
+`-DANNOTEST_USE_INSTALLED_SERIALXML=ON -DCMAKE_PREFIX_PATH=/path/to/prefix`.
+Supply that prefix to consumers of the installed AnnoTest package too.
+Build SerialXML with the same compiler and standard library as AnnoTest.
+
 ## Requirements
 
 AnnoTest implements Linux, macOS, and native Windows backends. Use **GCC 16 or
-newer, CMake 4.3.3 or newer, and Ninja**, with C++26 reflection, annotations,
-standard-library modules, and contracts. Release archives target Linux x86-64.
+newer or Bloomberg clang-p2996, CMake 4.3.3 or newer, and Ninja**, with C++26 reflection, annotations,
+standard-library modules, and optional contracts. Release archives target Linux x86-64.
 Linux x86-64 is the verified platform. The macOS and Windows backends are
 experimental pending native validation. The instructions below cover source builds.
 
 - CMake minimum: 4.3.3. The experimental `import std` setting is version-sensitive.
-- C++ standard: 26, with `-freflection` propagated by the library target.
+- C++ standard: 26, with `-freflection` (GCC) or `-freflection-latest` (Clang) propagated by the library target.
 - Python 3 is required only when `BUILD_TESTS=ON`.
-- CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d)
-  and [SerialXML v1.0.4.1](https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4.1)
+- CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/3c6ff88fdb612c7100d682652114e66526edaff4)
+  and [SerialXML 1.0.5](https://github.com/EJainDev/SerialXML/tree/2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb)
   at fixed commits. The first configuration needs Git and network access unless
   you supply [local source trees](docs/source/installation.rst).
 - macOS uses Homebrew GCC; Apple Clang does not provide the required reflection support.
@@ -308,7 +332,11 @@ set(CMAKE_CXX_MODULE_STD ON)
 project(MyTests LANGUAGES CXX)
 if(CMAKE_VERSION VERSION_LESS 4.4)
   # Enable reflection when using CMake 4.3.
-  string(APPEND CMAKE_CXX_FLAGS " -freflection")
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    string(APPEND CMAKE_CXX_FLAGS " -freflection-latest")
+  else()
+    string(APPEND CMAKE_CXX_FLAGS " -freflection")
+  endif()
 endif()
 
 enable_testing()

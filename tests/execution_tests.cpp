@@ -76,12 +76,12 @@ struct ExecutionTests {
     assert_greater(sizeof(T), 0u);
   }
   [[= test{.repetitions = 3}]] void repeated_failure() { expect_true(false); }
-  [[ = test{.repetitions = 2}, = test_factory{} ]] auto dynamic() {
+  [[ = test{.repetitions = 2}, = test_factory{} ]] std::vector<dynamic_case> dynamic() {
     return std::vector<dynamic_case>{{"one", [] { assert_true(true); }},
                                      {"two", [] { assert_true(true); }}};
   }
   [[ = test{}, = enabled_if<&available>{"factory unavailable"},
-     = test_factory{} ]] auto conditional_factory() {
+     = test_factory{} ]] std::vector<dynamic_case> conditional_factory() {
     std::println("factory body");
     return std::vector<dynamic_case>{{"one", [] { std::println("child body"); }}};
   }

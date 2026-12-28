@@ -1,3 +1,108 @@
+// Keep nested callbacks outside the expansion statement. Bloomberg Clang
+// otherwise drops the factory body during template instantiation.
+template <auto Suite, auto Test, typename T>
+auto factory_expansion(std::function<std::shared_ptr<fixture_state<T>>()> make_fixture,
+                       execution_case prototype, std::string suite_name,
+                       std::shared_ptr<suite_hook_state> hook_state) {
+  return [make_fixture, prototype, suite_name, hook_state]() mutable {
+    auto group = std::make_shared<factory_state<T>>();
+    group->conditions = prototype.conditions;
+    group->skip_reason = prototype.skip_reason;
+    group->fixture = make_fixture();
+    group->fixture->suite_hooks = hook_state;
+    group->fixture->retain = true;
+    group->fixture->context = make_fixture_context();
+    group->fixture->context->suite = suite_name;
+    group->fixture->context->name = prototype.name;
+    group->fixture->context->tags = prototype.tags;
+    auto* previous = active_context;
+    active_context = group->fixture->context.get();
+    struct context_guard {
+      test_context* previous;
+      ~context_guard() { active_context = previous; }
+    } restore{previous};
+    execute_test(
+        group.get(), prototype.name,
+        [](void* pointer) {
+          auto& state = *static_cast<factory_state<T>*>(pointer);
+          current_phase = "condition";
+          if (!state.skip_reason.empty()) skip(state.skip_reason);
+          if (auto reason = condition_skip(state.conditions, current_test())) skip(*reason);
+          begin_extensions(state.extensions);
+          begin_fixture<Suite>(*state.fixture);
+          current_phase = "factory";
+          auto produced = invoke_factory<Test>(*state.fixture->value);
+          for (auto&& item : produced) state.cases.push_back(std::move(item));
+          if (state.cases.empty()) throw std::logic_error("Test factory returned no cases");
+          std::unordered_set<std::string> names;
+          for (const auto& item : state.cases) {
+            check_case_name(item.name);
+            if (!names.insert(item.name).second)
+              throw std::logic_error("Duplicate dynamic case name: " + item.name);
+          }
+        },
+        nullptr, nullptr, false);
+    group->preparation = std::move(suite_log.testcases.back());
+    suite_log.testcases.pop_back();
+    auto finish = [group] {
+      if (std::exchange(group->finished, true)) return;
+      auto* previous = active_context;
+      active_context = group->fixture->context.get();
+      end_fixture<Suite>(*group->fixture, true, true);
+      end_extensions(group->extensions);
+      group->extensions.clear();
+      group->fixture->context.reset();
+      active_context = previous;
+    };
+    std::vector<execution_case> output;
+    if (group->preparation.failed || !group->preparation.skip_entries.empty()) {
+      auto failed = prototype;
+      failed.finish_group = finish;
+      failed.group_name = prototype.name;
+      failed.discovery_failed = group->preparation.failed;
+      failed.run = [group, name = prototype.name] {
+        return execute_test(
+            group.get(), name,
+            [](void* p) {
+              auto& original = static_cast<factory_state<T>*>(p)->preparation;
+              auto& entry = suite_log.testcases.back();
+              entry.failures = original.failures;
+              entry.skip_entries = original.skip_entries;
+              std::cout << original.sysout;
+              std::cerr << original.syserr;
+            },
+            nullptr, nullptr, false);
+      };
+      output.push_back(std::move(failed));
+    } else
+      for (std::size_t index = 0; index < group->cases.size(); ++index) {
+        auto entry = prototype;
+        entry.name += "." + group->cases[index].name;
+        entry.group_name = prototype.name;
+        entry.finish_group = finish;
+        entry.run = [group, index, name = entry.name] {
+          struct action {
+            factory_state<T>* group;
+            std::size_t index;
+          } body{group.get(), index};
+          return execute_test(
+              &body, name,
+              [](void* p) {
+                auto& action = *static_cast<struct action*>(p);
+                if (!std::exchange(action.group->claimed, true)) {
+                  std::cout << action.group->preparation.sysout;
+                  std::cerr << action.group->preparation.syserr;
+                }
+                std::invoke(action.group->cases[action.index].body);
+              },
+              nullptr, nullptr, false);
+        };
+        output.push_back(std::move(entry));
+      }
+    return output;
+  };
+}
+
 template <typename T>
 void append_suite_instance(std::vector<execution_suite>& suites, std::string prefix = {},
                            std::vector<std::string> inherited_tags = {},
@@ -58,111 +163,11 @@ void append_suite_instance(std::vector<execution_suite>& suites, std::string pre
           inherited_tags, conditions);
       append_conditions<test.test>(entry.conditions);
       if constexpr (test.dynamic) {
-        auto prototype = entry;
-        std::string suite_name = output.name;
-        entry.expand = [creator, prototype, suite_name, hook_state]() mutable {
-          auto group = std::make_shared<factory_state<T>>();
-          group->conditions = prototype.conditions;
-          group->skip_reason = prototype.skip_reason;
-          group->fixture = creator();
-          group->fixture->suite_hooks = hook_state;
-          group->fixture->retain = true;
-          group->fixture->context = make_fixture_context();
-          group->fixture->context->suite = suite_name;
-          group->fixture->context->name = prototype.name;
-          group->fixture->context->tags = prototype.tags;
-          auto* previous = active_context;
-          active_context = group->fixture->context.get();
-          struct context_guard {
-            test_context* previous;
-            ~context_guard() { active_context = previous; }
-          } restore{previous};
-          execute_test(
-              group.get(), prototype.name,
-              [](void* pointer) {
-                auto& state = *static_cast<factory_state<T>*>(pointer);
-                current_phase = "condition";
-                if (!state.skip_reason.empty()) skip(state.skip_reason);
-                if (auto reason = condition_skip(state.conditions, current_test())) skip(*reason);
-                begin_extensions(state.extensions);
-                begin_fixture<Suite>(*state.fixture);
-                current_phase = "factory";
-                auto produced = invoke_factory<test>(*state.fixture->value);
-                for (auto&& item : produced) state.cases.push_back(std::move(item));
-                if (state.cases.empty()) throw std::logic_error("Test factory returned no cases");
-                std::unordered_set<std::string> names;
-                for (const auto& item : state.cases) {
-                  check_case_name(item.name);
-                  if (!names.insert(item.name).second)
-                    throw std::logic_error("Duplicate dynamic case name: " + item.name);
-                }
-              },
-              nullptr, nullptr, false);
-          group->preparation = std::move(suite_log.testcases.back());
-          suite_log.testcases.pop_back();
-          auto finish = [group] {
-            if (std::exchange(group->finished, true)) return;
-            auto* previous = active_context;
-            active_context = group->fixture->context.get();
-            end_fixture<Suite>(*group->fixture, true, true);
-            end_extensions(group->extensions);
-            group->extensions.clear();
-            group->fixture->context.reset();
-            active_context = previous;
-          };
-          std::vector<execution_case> output;
-          if (group->preparation.failed || !group->preparation.skip_entries.empty()) {
-            auto failed = prototype;
-            failed.finish_group = finish;
-            failed.group_name = prototype.name;
-            failed.discovery_failed = group->preparation.failed;
-            failed.run = [group, name = prototype.name] {
-              return execute_test(
-                  group.get(), name,
-                  [](void* p) {
-                    auto& original = static_cast<factory_state<T>*>(p)->preparation;
-                    auto& entry = suite_log.testcases.back();
-                    entry.failures = original.failures;
-                    entry.skip_entries = original.skip_entries;
-                    std::cout << original.sysout;
-                    std::cerr << original.syserr;
-                  },
-                  nullptr, nullptr, false);
-            };
-            output.push_back(std::move(failed));
-          } else
-            for (std::size_t index = 0; index < group->cases.size(); ++index) {
-              auto entry = prototype;
-              entry.name += "." + group->cases[index].name;
-              entry.group_name = prototype.name;
-              entry.finish_group = finish;
-              entry.run = [group, index, name = entry.name] {
-                struct action {
-                  factory_state<T>* group;
-                  std::size_t index;
-                } body{group.get(), index};
-                return execute_test(
-                    &body, name,
-                    [](void* p) {
-                      auto& action = *static_cast<struct action*>(p);
-                      if (!std::exchange(action.group->claimed, true)) {
-                        std::cout << action.group->preparation.sysout;
-                        std::cerr << action.group->preparation.syserr;
-                      }
-                      std::invoke(action.group->cases[action.index].body);
-                    },
-                    nullptr, nullptr, false);
-              };
-              output.push_back(std::move(entry));
-            }
-          return output;
-        };
+        entry.expand = factory_expansion<Suite, test, T>(creator, entry, output.name, hook_state);
         output.cases.push_back(std::move(entry));
       } else if constexpr (test.runtime_parameters) {
-        constexpr auto provider_info =
-            std::meta::template_arguments_of(std::meta::type_of(test.parameterize_annotation))[0];
-        auto values = std::invoke(
-            std::meta::extract<typename[:std::meta::type_of(provider_info):]>(provider_info));
+        using Source = typename[:std::meta::type_of(test.parameterize_annotation):];
+        auto values = std::invoke(Source::provider);
         if (std::ranges::empty(values)) throw std::logic_error("Test provider returned no cases");
         int index = 0;
         for (auto&& value : values) {
@@ -184,22 +189,23 @@ void append_suite_instance(std::vector<execution_suite>& suites, std::string pre
                 return *owned;
             }();
             concrete.parameters = print_value(arguments);
-            concrete.run = [fixture, owned, name] {
-              return execute_fixture<Suite, T>(*fixture, name, [owned](T& object) {
+            concrete.run = [fixture = fixture, owned = owned, name = name] {
+              return execute_fixture<Suite, T>(*fixture, name, [owned = owned](T& object) {
                 auto& args = [&]() -> auto& {
                   if constexpr (requires { owned->values; })
                     return owned->values;
                   else
                     return *owned;
                 }();
-                std::apply([&](auto&&... args) { object.[:test.test:](args...); }, args);
+                std::apply([&object = object](auto&&... args) { object.[:test.test:](args...); }, args);
               });
             };
           }
           output.cases.push_back(std::move(concrete));
         }
       } else if constexpr (test.parameterized) {
-        for (int index = 0; index < test.num_parameterizations; ++index) {
+        static constexpr auto count = test.num_parameterizations;
+        for (int index = 0; index < count; ++index) {
           append_static_case(output, entry, fixture, described.run, index,
                              parameter_description<test>(index));
         }
@@ -223,9 +229,9 @@ void append_suite_instance(std::vector<execution_suite>& suites, std::string pre
                                        nested>)
             append_suite<typename[:member:]>(
                 suites, nested_prefix, nested_tags, parent_disabled || suite_disabled,
-                [fixture] { return nested_fixture<typename[:member:], T, Suite>(fixture); },
-                [fresh_creator] {
-                  return nested_fixture<typename[:member:], T, Suite>(fresh_creator());
+                [fixture = fixture] { return nested_fixture<typename[:member:], T, Suite>(fixture); },
+                [make_fixture = fresh_creator] {
+                  return nested_fixture<typename[:member:], T, Suite>(make_fixture());
                 },
                 conditions);
         }

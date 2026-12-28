@@ -6,7 +6,7 @@ auto parameterized_fixture(std::shared_ptr<Arguments> arguments) {
     current_test().parameters = context.parameters;
     record_property("suite_parameters", context.parameters);
     return std::apply(
-        [&](auto&&... values) {
+        [&context = context](auto&&... values) {
           if constexpr (std::is_constructible_v<T, decltype(values)..., test_context&>)
             return std::make_unique<T>(values..., context);
           else
@@ -31,12 +31,12 @@ void append_suite(std::vector<execution_suite>& suites, std::string prefix,
       static_assert(decltype(source)::N > 0,
                     "Suite parameterization must contain at least one case");
       parameterized = true;
-      static constexpr auto indices = std::make_index_sequence<decltype(source)::N>{};
+      static constexpr auto indices = expansion_indices<decltype(source)::N>();
       template for (constexpr auto index : indices) {
         auto values = std::make_shared<decltype(as_std_tuple(
             source.parameters.template get<index>().params))>(
             as_std_tuple(source.parameters.template get<index>().params));
-        auto factory = [values] { return parameterized_fixture<T>(values); };
+        auto factory = [values = values] { return parameterized_fixture<T>(values); };
         append_suite_instance<T>(suites, prefix, tags, disabled, factory, factory,
                                  "." + std::to_string(index + 1), conditions);
       }
@@ -77,7 +77,7 @@ void append_suite(std::vector<execution_suite>& suites, std::string prefix,
           else
             return std::make_shared<std::decay_t<decltype(item)>>(item);
         }();
-        auto factory = [arguments] { return parameterized_fixture<T>(arguments); };
+        auto factory = [arguments = arguments] { return parameterized_fixture<T>(arguments); };
         append_suite_instance<T>(suites, prefix, tags, disabled, factory, factory, "." + name,
                                  conditions);
       }

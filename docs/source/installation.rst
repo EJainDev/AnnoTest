@@ -13,25 +13,29 @@ Requirements
 ------------
 
 Linux x86-64 is the verified platform. The macOS and native Windows backends
-are experimental pending native validation. Build with GCC 16
+are experimental pending native validation. Build with Bloomberg clang-p2996 or GCC 16
 or newer, CMake 4.3.3 or newer, and Ninja. The compiler must provide C++26
-reflection, annotations, standard-library modules, and contracts. Apple Clang
+reflection, annotations, standard-library modules, and optional contracts. Apple Clang
 and MSVC are not supported toolchains for these features.
 
 Python 3 is needed for the self-tests and installation checks. The first
 configuration uses Git to fetch two dependencies at fixed commits. Installed
 copies on the build machine do not determine which sources AnnoTest uses.
 
-* `StructuralTuple <https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d>`_
+* `StructuralTuple <https://github.com/EJainDev/StructuralTuple/tree/3c6ff88fdb612c7100d682652114e66526edaff4>`_
   supplies compile-time parameter sets.
-* `SerialXML v1.0.4.1 <https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4.1>`_
-  writes XML reports. This packaging correction provides CMake version 1.0.4.
-  The source revision is ``3af6d47b328e2ff451244852b191a56762109a18``.
+* `SerialXML 1.0.5 <https://github.com/EJainDev/SerialXML/tree/2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb>`_
+  writes XML reports.
+  The source revision is ``2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb``.
 
 For an offline build, check out the same revisions ahead of time and pass
 their absolute source paths as ``-DFETCHCONTENT_SOURCE_DIR_STRUCTURAL_TUPLE=...``
 and ``-DFETCHCONTENT_SOURCE_DIR_SERIAL_XML=...``. CMake trusts these overrides.
-Both dependencies install alongside AnnoTest. Move the entire prefix together.
+By default both dependencies install alongside AnnoTest. Move the entire prefix
+together. To use a separately installed SerialXML 1.0.5, configure AnnoTest with
+``-DANNOTEST_USE_INSTALLED_SERIALXML=ON -DCMAKE_PREFIX_PATH=/path/to/serialxml``.
+Pass both install prefixes to downstream consumers via CMAKE_PREFIX_PATH.
+Use matching compiler, standard library and reflection options throughout.
 
 .. index::
    single: Linux
@@ -41,8 +45,16 @@ Both dependencies install alongside AnnoTest. Move the entire prefix together.
 Platform setup
 --------------
 
-On Linux, use GCC 16 and the repository's development container, or an equivalent
-native installation of the compiler, CMake, and Ninja.
+On Linux, choose the GCC 16.2.0 or Bloomberg Clang development container.
+Both include CMake 4.4.3 and Ninja. In the Clang container, omit the explicit
+GCC compiler option below so that CMake uses the container's CXX and
+CXXFLAGS. Use separate build trees and install prefixes for each compiler.
+
+The Bloomberg image lacks C++26 contracts. The contract helpers, handler,
+example and related tests require ANNOTEST_HAS_CONTRACTS. For annotated
+factory methods, spell out the return type (for example,
+``std::vector<dynamic_case>``). Clang's reflection implementation omits
+methods with deduced return types from member enumeration.
 
 On macOS, install the Homebrew tools:
 
@@ -111,7 +123,11 @@ CMake's experimental import-std UUID depends on the CMake version:
     project(MyTests LANGUAGES CXX)
     # Enable reflection when using CMake 4.3.
     if(CMAKE_VERSION VERSION_LESS 4.4)
-      string(APPEND CMAKE_CXX_FLAGS " -freflection")
+      if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        string(APPEND CMAKE_CXX_FLAGS " -freflection-latest")
+      else()
+        string(APPEND CMAKE_CXX_FLAGS " -freflection")
+      endif()
     endif()
     find_package(AnnoTest CONFIG REQUIRED)
     enable_testing()

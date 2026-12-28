@@ -110,7 +110,7 @@ struct[[= suite<"failures">{}]] failure_suite {
   [[= test{}]] void second() { std::println("body executed"); }
 };
 struct[[= suite<"factory">{}]] factory_suite : suite_base {
-  [[ = test{}, = test_factory{}, = tag<"dynamic">{} ]] auto cases() {
+  [[ = test{}, = test_factory{}, = tag<"dynamic">{} ]] std::vector<dynamic_case> cases() {
     std::println("factory built");
     return std::vector<dynamic_case>{{"one", [] { assert_equal(1, setups); }},
                                      {"two", [] { assert_equal(1, setups); }}};

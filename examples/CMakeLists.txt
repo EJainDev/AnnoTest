@@ -13,8 +13,10 @@ target_link_libraries(example4_os_annotations PRIVATE annotest)
 add_executable(example5_death_tests example05_death_tests.cpp)
 target_link_libraries(example5_death_tests PRIVATE annotest)
 
-add_executable(example6_contracts example06_contracts.cpp)
-target_link_libraries(example6_contracts PRIVATE annotest)
+if(ANNOTEST_HAS_CONTRACTS)
+  add_executable(example6_contracts example06_contracts.cpp)
+  target_link_libraries(example6_contracts PRIVATE annotest)
+endif()
 
 add_executable(example7_full_suite example07_full_suite.cpp)
 target_link_libraries(example7_full_suite PRIVATE annotest)
@@ -28,13 +30,18 @@ target_link_libraries(example9_dual_parameters PRIVATE annotest)
 add_executable(example10_reporting example10_reporting.cpp)
 target_link_libraries(example10_reporting PRIVATE annotest)
 
-target_compile_options(example6_contracts PRIVATE
-  -fcontracts -fcontract-evaluation-semantic=observe)
+if(ANNOTEST_HAS_CONTRACTS)
+  target_compile_options(example6_contracts PRIVATE
+    -fcontracts -fcontract-evaluation-semantic=observe)
+endif()
 
 if(BUILD_TESTS)
   foreach(example IN ITEMS example1_basic example2_lifecycle example3_parameterized
       example4_os_annotations example5_death_tests example6_contracts
       example7_full_suite example8_typed example9_dual_parameters example10_reporting)
+    if(example STREQUAL "example6_contracts" AND NOT ANNOTEST_HAS_CONTRACTS)
+      continue()
+    endif()
     add_test(NAME examples.${example} COMMAND $<TARGET_FILE:${example}>)
     set_tests_properties(examples.${example} PROPERTIES TIMEOUT 30 LABELS examples)
   endforeach()

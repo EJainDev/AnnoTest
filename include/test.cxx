@@ -1,3 +1,7 @@
+module;
+#ifdef __clang__
+#include <meta>
+#endif
 export module annotest;
 
 export import :sources;
@@ -13,7 +17,7 @@ export import :utils;
 export import :structs;
 export import :logger;
 
-import std;
+export import std;
 
 namespace annotest {
 inline bool brief_output = false;

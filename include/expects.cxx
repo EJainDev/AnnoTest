@@ -186,6 +186,7 @@ void expect_null(auto ptr, const std::source_location& loc = std::source_locatio
   }
 }
 
+#if ANNOTEST_HAS_CONTRACTS
 template <typename Func>
 auto expect_contract_violation(Func f,
                                const std::source_location& loc = std::source_location::current()) {
@@ -221,6 +222,7 @@ auto expect_no_contract_violation(
     return result;
   }
 }
+#endif
 
 template <typename T, typename U>
 void expect_equal(T&& first, U&& second, std::string_view message,
@@ -300,6 +302,7 @@ void expect_throws_exact(F&& callable, std::string_view message,
   scoped_message context{std::string(message), location};
   expect_throws_exact<E>(std::forward<F>(callable), location);
 }
+#if ANNOTEST_HAS_CONTRACTS
 template <typename F>
 decltype(auto) expect_contract_violation(
     F&& callable, std::string_view message,
@@ -314,4 +317,5 @@ decltype(auto) expect_no_contract_violation(
   scoped_message context{std::string(message), location};
   return expect_no_contract_violation(std::forward<F>(callable), location);
 }
+#endif
 }  // namespace annotest

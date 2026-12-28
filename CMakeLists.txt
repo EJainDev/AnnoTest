@@ -11,24 +11,32 @@ set(CMAKE_CXX_MODULE_STD 1)
 
 project(
   AnnoTest
-  VERSION 1.0.0
+  VERSION 1.0.1
   LANGUAGES CXX)
 
-# CMake 4.3 builds one shared std BMI and does not inherit target options.
-# Append after compiler detection: GCC rejects -freflection in its default mode.
-# Embedding consumers must also set this flag in their top-level directory.
-if(CMAKE_VERSION VERSION_LESS 4.4 AND NOT CMAKE_CXX_FLAGS MATCHES
-                                      "(^| )-freflection( |$)")
-  string(APPEND CMAKE_CXX_FLAGS " -freflection")
+include(CheckCXXSourceCompiles)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+  set(annotest_reflection -freflection-latest)
+else()
+  set(annotest_reflection -freflection)
 endif()
-
-if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_VERSION
-                                               VERSION_LESS 16)
-  message(
-    FATAL_ERROR
-      "AnnoTest requires GCC 16 or newer with C++26 reflection. Use Homebrew GCC on macOS or MSYS2 UCRT64 GCC on Windows."
-  )
+# CMake 4.3 shares a std BMI that does not inherit target options.
+if(CMAKE_VERSION VERSION_LESS 4.4 AND NOT CMAKE_CXX_FLAGS MATCHES "(^| )${annotest_reflection}( |$)")
+  string(APPEND CMAKE_CXX_FLAGS " ${annotest_reflection}")
 endif()
+block(PROPAGATE ANNOTEST_HAS_REFLECTION ANNOTEST_HAS_CONTRACTS)
+  set(CMAKE_CXX_MODULE_STD OFF)
+  set(CMAKE_REQUIRED_FLAGS "${annotest_reflection}")
+  check_cxx_source_compiles("#include <meta>
+    int main() { constexpr std::meta::info type = ^^int; }" ANNOTEST_HAS_REFLECTION)
+  set(CMAKE_REQUIRED_FLAGS "-fcontracts -fcontract-evaluation-semantic=observe")
+  check_cxx_source_compiles("#include <contracts>
+    int main() { contract_assert(true); }" ANNOTEST_HAS_CONTRACTS)
+endblock()
+if(NOT ANNOTEST_HAS_REFLECTION)
+  message(FATAL_ERROR "AnnoTest needs C++26 reflection and <meta>")
+endif()
+option(ANNOTEST_USE_INSTALLED_SERIALXML "Require installed SerialXML 1.0.5" OFF)
 
 include(FetchContent)
 
@@ -47,18 +55,21 @@ block(SCOPE_FOR VARIABLES)
   FetchContent_Declare(
     structural_tuple
     GIT_REPOSITORY https://github.com/EJainDev/StructuralTuple.git
-    GIT_TAG 7ad88be28ceece1d6d41da72754c6cf2c969fd6d)
+    GIT_TAG 3c6ff88fdb612c7100d682652114e66526edaff4)
   FetchContent_MakeAvailable(structural_tuple)
-  target_compile_options(structural_tuple PUBLIC -freflection)
+  target_compile_options(structural_tuple PUBLIC ${annotest_reflection})
   if(NOT TARGET structural_tuple::structural_tuple)
     add_library(structural_tuple::structural_tuple ALIAS structural_tuple)
   endif()
-  # SerialXML v1.0.4.1 corrects the CMake package version to 1.0.4.
-  FetchContent_Declare(
-    serial_xml
-    GIT_REPOSITORY https://github.com/EJainDev/SerialXML.git
-    GIT_TAG 3af6d47b328e2ff451244852b191a56762109a18)
-  FetchContent_MakeAvailable(serial_xml)
+  if(ANNOTEST_USE_INSTALLED_SERIALXML)
+    find_package(SerialXML 1.0.5 EXACT CONFIG REQUIRED)
+  else()
+    FetchContent_Declare(
+      serial_xml
+      GIT_REPOSITORY https://github.com/EJainDev/SerialXML.git
+      GIT_TAG 2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb)
+    FetchContent_MakeAvailable(serial_xml)
+  endif()
 
 endblock()
 
@@ -99,7 +110,8 @@ endif()
 
 add_library(annotest STATIC)
 add_library(annotest::annotest ALIAS annotest)
-target_compile_options(annotest PUBLIC -freflection)
+target_compile_options(annotest PUBLIC ${annotest_reflection})
+target_compile_definitions(annotest PUBLIC ANNOTEST_HAS_CONTRACTS=$<BOOL:${ANNOTEST_HAS_CONTRACTS}>)
 target_sources(
   annotest
   PUBLIC FILE_SET
@@ -128,6 +140,7 @@ target_sources(
 target_sources(
   annotest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include/runner.cxx"
                    "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/registration.cxx"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/xml.cxx"
                    "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/execution.cxx"
                    "${CMAKE_CURRENT_SOURCE_DIR}/include/runtime/options.cxx"
                    "${CMAKE_CURRENT_SOURCE_DIR}/include/platform.cpp")

@@ -1,3 +1,11 @@
+// Expand an actual range. Older libc++ treats integer_sequence as an empty aggregate.
+template <std::size_t N>
+consteval auto expansion_indices() {
+  std::array<std::size_t, N> result{};
+  for (std::size_t i = 0; i < N; ++i) result[i] = i;
+  return result;
+}
+
 using test_callback = void (*)(void*);
 
 int execute_test(void* context, std::string_view name, test_callback test, test_callback before,
@@ -77,7 +85,7 @@ void begin_fixture(fixture_state<T>& fixture) {
   }
   current_phase = "before_each";
   static constexpr auto hooks = Suite.before_hooks;
-  static constexpr auto indices = std::make_index_sequence<hooks.size>{};
+  static constexpr auto indices = expansion_indices<hooks.size>();
   template for (constexpr auto i : indices) {
     static constexpr auto method = hooks.data[i];
     invoke_test_method<method, T>(fixture.value.get());
@@ -88,7 +96,7 @@ template <auto Suite, typename T>
 void end_fixture(fixture_state<T>& fixture, bool force = false, bool preserve_context = false) {
   if (fixture.value) {
     static constexpr auto hooks = Suite.after_hooks;
-    static constexpr auto indices = std::make_index_sequence<hooks.size>{};
+    static constexpr auto indices = expansion_indices<hooks.size>();
     template for (constexpr auto i : indices) {
       static constexpr auto method = hooks.data[hooks.size - 1 - i];
       current_phase = "after_each";

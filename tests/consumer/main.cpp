@@ -1,8 +1,15 @@
+#if ANNOTEST_HAS_CONTRACTS
 #include <annotest_contract.h>
+#else
+import annotest;
+import std;
+#endif
 
 using namespace annotest;
 
+#if ANNOTEST_HAS_CONTRACTS
 int positive(int value) pre(value > 0) { return value; }
+#endif
 
 struct ConsumerTests {
   inline static bool ready = false;
@@ -32,10 +39,12 @@ struct ConsumerTests {
     assert_equal(failure_types::assertion, failures.back().type);
   }
 
+#if ANNOTEST_HAS_CONTRACTS
   [[= test<"contract handler">{}]] void contract_handler() {
     assert_equal(-1, assert_contract_violation([] { return positive(-1); }));
     expect_no_contract_violation([] { return positive(3); });
   }
+#endif
 
   [[ = test{}, = parameterize{parameters(2, 4),
                               parameters(3, 6)} ]] void parameters_work(int input, int expected) {
