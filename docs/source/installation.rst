@@ -13,9 +13,10 @@ Requirements
 ------------
 
 Linux x86-64 is the verified platform. The macOS and native Windows backends
-are experimental pending native validation. Build with Bloomberg clang-p2996 or GCC 16
-or newer, CMake 4.3.3 or newer, and Ninja. The compiler must provide C++26
-reflection, annotations, standard-library modules, and optional contracts. Apple Clang
+are experimental pending native validation. AnnoTest 1.0.1 uses C++26 reflection,
+annotations and standard-library modules. Use GCC 16.2.0 or Bloomberg
+clang-p2996 (Clang 21, ``f72d85e5``), Ninja and CMake 4.4.3.
+The minimum CMake version is 4.3.3. Contracts are optional. Apple Clang
 and MSVC are not supported toolchains for these features.
 
 Python 3 is needed for the self-tests and installation checks. The first
@@ -46,9 +47,9 @@ Platform setup
 --------------
 
 On Linux, choose the GCC 16.2.0 or Bloomberg Clang development container.
-Both include CMake 4.4.3 and Ninja. In the Clang container, omit the explicit
-GCC compiler option below so that CMake uses the container's CXX and
-CXXFLAGS. Use separate build trees and install prefixes for each compiler.
+Both include CMake 4.4.3 and Ninja. CMake uses the container's CXX and
+CXXFLAGS. The Clang configuration sets ``-stdlib=libc++ -freflection-latest``.
+Native backtraces are used when ``std::stacktrace`` is unavailable. Use separate build trees and install prefixes for each compiler.
 
 The Bloomberg image lacks C++26 contracts. The contract helpers, handler,
 example and related tests require ANNOTEST_HAS_CONTRACTS. For annotated
@@ -87,7 +88,7 @@ Build and install
 
     git clone https://github.com/EJainDev/AnnoTest.git
     cd AnnoTest
-    cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ \
+    cmake -S . -B build -G Ninja \
       -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON
     cmake --build build --parallel 2
     ctest --test-dir build --output-on-failure
@@ -146,11 +147,11 @@ The same target and discovery helper are available with ``FetchContent``.
 Release packages
 ----------------
 
-The Linux x86-64 archive contains compiled libraries, module sources, and
+For releases with a Linux x86-64 archive, the archive contains compiled libraries, module sources, and
 CMake package files. Use a compiler and runtime compatible with the release
 build. For macOS and Windows, build from source.
 
-Download the archive and ``SHA256SUMS`` from the same release into an empty
+For the GCC archive only, download the archive and ``SHA256SUMS`` from the same release into an empty
 directory. Run these commands there, replacing the project path with
 your own. The archive uses a custom library directory.
 

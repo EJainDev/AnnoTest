@@ -166,6 +166,8 @@ Runtime inputs and factories
 
 .. cpp:struct:: template <auto Provider = nullptr> test_factory
 
+   In the Bloomberg Clang container, use an explicit return type such as ``std::vector<dynamic_case>``. The compiler omits deduced-return methods from member enumeration.
+
    Mark a method returning a range of dynamic_case values, or use an explicit free/member provider. Factory setup runs once and its fixture persists across children; cleanup runs after the children. Discovery runs the factory. Workers reconstruct it for the selected child.
 
 Tags and naming

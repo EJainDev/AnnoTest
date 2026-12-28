@@ -80,7 +80,7 @@ AnnoTest
 
       :doc:`Installation <installation>`
 
-      Set up GCC, CMake and Ninja. Link AnnoTest to a new or existing target.
+      Set up GCC or Bloomberg Clang, CMake and Ninja. Link AnnoTest to a new or existing target.
 
    .. container:: route
 

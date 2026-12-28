@@ -12,6 +12,10 @@ Check contract violations
 Enable the contract handler
 ---------------------------
 
+Use the GCC container for this feature. The Bloomberg image lacks C++26
+contracts, so ``ANNOTEST_HAS_CONTRACTS`` is zero and the handler, helpers
+and contracts example are unavailable.
+
 Include ``<annotest_contract.h>`` in exactly one translation unit. Compile contract code with ``-fcontracts`` and ``-fcontract-evaluation-semantic=observe``; the example target supplies these flags.
 
 .. literalinclude:: ../../../examples/example06_contracts.cpp

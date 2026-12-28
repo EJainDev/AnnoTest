@@ -5,6 +5,10 @@ Contract checks
 
 .. cpp:namespace:: annotest
 
+Use the GCC container for this feature. The Bloomberg image lacks C++26
+contracts, so ``ANNOTEST_HAS_CONTRACTS`` is zero and the handler, helpers
+and contracts example are unavailable.
+
 Include ``<annotest_contract.h>`` in exactly one translation unit per
 executable to install the contract violation handler. That header imports
 AnnoTest. Code containing contracts must use GCC observe semantics:

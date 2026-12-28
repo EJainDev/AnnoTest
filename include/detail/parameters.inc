@@ -163,12 +163,12 @@ int run_parameterized_template_test(auto& s, int parameterize_target_idx) {
 
     static constexpr auto test_name = get_parameterized_test_name<name, i>();
 
-    if (i != parameterize_target_idx) continue;
-
-    static constexpr auto specialization = std::meta::substitute(Test.raw_test, template_args);
-    status_code |= run_test<Suite, specialization>(s, test_name);
-
-    break;
+    // Each index is unique. Avoid jumps out of an expansion statement,
+    // which crash Bloomberg Clang f72d85e5 during optimized code generation.
+    if (i == parameterize_target_idx) {
+      static constexpr auto specialization = std::meta::substitute(Test.raw_test, template_args);
+      status_code = run_test<Suite, specialization>(s, test_name);
+    }
   }
 
   return status_code;
