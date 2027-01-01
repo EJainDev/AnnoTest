@@ -1,21 +1,14 @@
-std::string xml_path(const std::filesystem::path& path) {
-  const auto bytes = path.u8string();
-  return xml_text(std::string(bytes.begin(), bytes.end()));
-}
+struct suite_xml_log {
+  std::string name;
+  std::filesystem::path file;
+  unsigned int total_tests;
+  unsigned int failed = 0;
+  unsigned int skipped = 0;
+  unsigned int errors = 0;
+  double time = 0.0;
+  std::string timestamp;
 
-struct[[= xml::name{"testsuite"}]] suite_xml_log {
-  [[= xml::attribute]] std::string name;
-  [[ = xml::attribute, = xml::format{xml_path} ]] std::filesystem::path file;
-  [[ = xml::attribute, = xml::name{"tests"} ]] unsigned int total_tests;
-  [[ = xml::attribute, = xml::name{"failures"} ]] unsigned int failed = 0;
-  [[= xml::attribute]] unsigned int skipped = 0;
-  [[= xml::attribute]] unsigned int errors = 0;
-  [[= xml::attribute]] double time = 0.0;
-  [[= xml::attribute]] std::string timestamp;
-
-  [[ = xml::raw, = xml::iter{"testcase", "testcases"},
-     = xml::exclude_on_empty ]] std::vector<test_xml_log>
-      testcases;
+  std::vector<test_xml_log> testcases;
 
   void add_failure(failure_xml_log failure) {
     failure.phase = current_phase;

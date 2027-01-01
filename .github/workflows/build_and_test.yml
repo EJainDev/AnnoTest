@@ -56,6 +56,7 @@ jobs:
             - name: Build and test in Dev Container
               uses: devcontainers/ci@v0.3
               with:
+                  configFile: .devcontainer/gcc/devcontainer.json
                   push: never
                   env: |
                       PACKAGE_RELEASE=${{ inputs.package || false }}
@@ -150,4 +151,46 @@ jobs:
               with:
                   name: reachable-source-coverage
                   path: build/coverage/reachable-source-coverage.json
+                  if-no-files-found: warn
+
+    bloomberg-clang:
+        timeout-minutes: 45
+        runs-on: ubuntu-24.04
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v6.0.3
+
+            - name: Build and test with Bloomberg clang-p2996
+              uses: devcontainers/ci@v0.3
+              with:
+                  configFile: .devcontainer/clang/devcontainer.json
+                  push: never
+                  env: |
+                      SOURCE_SHA=${{ github.sha }}
+                  runCmd: |
+                      set -eu
+                      cmake --preset test-release-clang
+                      {
+                        echo "AnnoTest $SOURCE_SHA"
+                        clang++ --version
+                        cmake --version
+                        for dep in serial_xml structural_tuple; do
+                          printf '%s ' "$dep"
+                          git -C "build/test-clang/_deps/$dep-src" rev-parse HEAD
+                        done
+                      } > build/test-clang/provenance.txt
+                      cat build/test-clang/provenance.txt
+                      cmake --build build/test-clang --parallel 2
+                      ctest --test-dir build/test-clang --output-on-failure --no-tests=error \
+                        --parallel 2 --output-junit test-results.xml
+                      python3 tools/check_installation.py --build-dir build/test-clang
+
+            - name: Bloomberg Clang build provenance and test results
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: bloomberg-clang-test-results
+                  path: |
+                      build/test-clang/provenance.txt
+                      build/test-clang/test-results.xml
                   if-no-files-found: warn

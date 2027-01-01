@@ -66,6 +66,15 @@ def main():
         build = workspace / mode
         options = [f'-DAnnoTest_DIR={configs[0].parent}'] if mode == 'installed' else [
             f'-DANNOTEST_SOURCE_DIR={source}']
+        if cache_value(cache, 'ANNOTEST_USE_INSTALLED_SERIALXML') == 'ON':
+            options.append(f"-DSerialXML_DIR={cache_value(cache, 'SerialXML_DIR')}")
+            if mode == 'fetchcontent':
+                options.append('-DANNOTEST_USE_INSTALLED_SERIALXML=ON')
+        if mode == 'fetchcontent':
+            for dependency in ('STRUCTURAL_TUPLE', 'SERIAL_XML'):
+                key = f'FETCHCONTENT_SOURCE_DIR_{dependency}'
+                if any(line.startswith(key + ':') for line in cache.splitlines()):
+                    options.append(f'-D{key}={cache_value(cache, key)}')
         run(args.cmake, '-S', source / 'tests/consumer', '-B', build, '-G', 'Ninja',
             f'-DCMAKE_CXX_COMPILER={compiler}', f'-DCMAKE_BUILD_TYPE={args.config}', *options)
         run(args.cmake, '--build', build, '--config', args.config, '--parallel', args.parallel)
@@ -73,10 +82,12 @@ def main():
         listing = subprocess.run([ctest, '--test-dir', str(build), '-C', args.config,
                                   '--show-only=json-v1'], check=True, capture_output=True, text=True)
         names = {test['name'] for test in json.loads(listing.stdout)['tests']}
-        expected = {'ConsumerTests.arithmetic', 'ConsumerTests.contract handler',
+        expected = {'ConsumerTests.arithmetic',
                     'ConsumerTests.death check with spaces',
                     'ConsumerTests.public_matchers_and_failure_capture',
                     'ConsumerTests.parameters_work.1', 'ConsumerTests.parameters_work.2'}
+        if cache_value(cache, 'ANNOTEST_HAS_CONTRACTS') == '1':
+            expected.add('ConsumerTests.contract handler')
         if names != expected:
             raise RuntimeError(f'{mode} discovery mismatch: {names}')
         binary = build / ('consumer.exe' if os.name == 'nt' else 'consumer')

@@ -9,12 +9,12 @@ For a new application, follow :doc:`/usage/getting_started` instead.
 Configure once
 --------------
 
-Use the :doc:`/installation` toolchain. From the checkout root:
+Use the :doc:`/installation` toolchain. Use a fresh build tree in the selected dev container. From the checkout root:
 
 .. code-block:: sh
 
    cmake -S . -B build/docs-examples -G Ninja \
-     -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug \
+     -DCMAKE_BUILD_TYPE=Release \
      -DBUILD_EXAMPLES=ON -DBUILD_TESTS=OFF
 
 Git and network access are needed when dependencies are not already available.

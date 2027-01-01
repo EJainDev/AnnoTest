@@ -13,8 +13,8 @@ failure. By the end, the executable will also expose its case through CTest.
 Open the dev container
 ----------------------
 
-The repository's dev container includes GCC 16.2 with C++26 reflection,
-CMake 4.4.3, and Ninja. You can run the whole tutorial without installing
+Choose the GCC 16.2.0 or Bloomberg clang-p2996 development container.
+Both include C++26 reflection, CMake 4.4.3 and Ninja. You can run the whole tutorial without installing
 these tools on your host.
 
 #. Start Docker with Linux x86-64 container support. Install the
@@ -28,7 +28,7 @@ these tools on your host.
       code .
 
 #. In the Command Palette, select **Dev Containers: Reopen in Container**.
-   Wait for the image to build, then open a new terminal in VS Code.
+   Select the desired compiler. Wait for the image to build, then open a new terminal in VS Code.
 
 Run the remaining commands from the repository root in that terminal.
 Keep network access available for the first CMake configuration so Git
@@ -87,7 +87,11 @@ Save this as ``build/first-test/CMakeLists.txt``:
    set(CMAKE_CXX_MODULE_STD ON)
    project(FirstTest LANGUAGES CXX)
    if(CMAKE_VERSION VERSION_LESS 4.4)
-     string(APPEND CMAKE_CXX_FLAGS " -freflection")
+     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+       string(APPEND CMAKE_CXX_FLAGS " -freflection-latest")
+     else()
+       string(APPEND CMAKE_CXX_FLAGS " -freflection")
+     endif()
    endif()
 
    set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -106,28 +110,29 @@ with CTest after building it.
 Build and run
 -------------
 
-From the checkout root, configure and build:
+Run from the checkout root in the selected container. Its environment supplies
+the compiler and, for Clang, libc++ and reflection flags.
 
 .. code-block:: sh
 
-   cmake -S build/first-test -B build/first-test/build -G Ninja \
-     -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug
-   cmake --build build/first-test/build --parallel 2
-   ./build/first-test/build/first_test
+   cmake -S build/first-test -B build/first-test/build-$CXX -G Ninja \
+     -DCMAKE_BUILD_TYPE=Release
+   cmake --build build/first-test/build-$CXX --parallel 2
+   ./build/first-test/build-$CXX/first_test
 
 The run reports one passing case and returns exit status 0. List the case
 without running its body:
 
 .. code-block:: sh
 
-   ./build/first-test/build/first_test --list
+   ./build/first-test/build-$CXX/first_test --list
 
 The listing identifies ``ArithmeticTests.addition``. Run that same case through
 CTest:
 
 .. code-block:: sh
 
-   ctest --test-dir build/first-test/build --output-on-failure
+   ctest --test-dir build/first-test/build-$CXX --output-on-failure
 
 CTest reports one test passed.
 
@@ -139,8 +144,8 @@ Rebuild and select the case explicitly:
 
 .. code-block:: sh
 
-   cmake --build build/first-test/build --parallel 2
-   ./build/first-test/build/first_test --test-name ArithmeticTests.addition
+   cmake --build build/first-test/build-$CXX --parallel 2
+   ./build/first-test/build-$CXX/first_test --test-name ArithmeticTests.addition
 
 This run returns exit status 1. Its diagnostic identifies the failed equality
 and the source location: the expected value is 5, while the actual result is 4.

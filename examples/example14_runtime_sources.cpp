@@ -18,7 +18,7 @@ struct source_tests {
     assert_that(std::get<0>(cases.front().values), elements_are(eq("row, one"), eq("42")));
     assert_equal(2u, line_cases(file).size());
   }
-  [[ = test{}, = test_factory{} ]] auto dynamic_children() {
+  [[ = test{}, = test_factory{} ]] std::vector<dynamic_case> dynamic_children() {
     return std::vector<dynamic_case>{{"positive", [] { assert_greater(7, 0); }},
                                      {"negative", [] { assert_less(-7, 0); }}};
   }

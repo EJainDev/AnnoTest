@@ -109,7 +109,7 @@ struct DynamicSuite {
     std::println("factory cleanup {}", value);
     if (scenario() == "factory-cleanup") throw std::runtime_error("factory cleanup failed");
   }
-  [[ = test{}, = test_factory{} ]] auto generated() {
+  [[ = test{}, = test_factory{} ]] std::vector<dynamic_case> generated() {
     if (scenario() == "factory-skip") skip("factory unavailable");
     if (scenario() == "empty-factory") return std::vector<dynamic_case>{};
     if (scenario() == "duplicate-factory")

@@ -19,6 +19,9 @@ jobs:
             compiler: g++
             shell: msys2 {0}
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v6.0.3
       - name: Install Homebrew toolchain
@@ -33,7 +36,6 @@ jobs:
             git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-python
       - name: Build and run native integration and compile-failure tests
-        shell: ${{ matrix.shell }}
         run: |
           set -eu
           cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Debug \

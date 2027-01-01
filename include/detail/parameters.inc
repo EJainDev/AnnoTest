@@ -23,19 +23,12 @@ consteval decltype(auto) stored_parameter() {
 
 template <auto Parameters>
 consteval auto parameter_storage() {
-  constexpr auto scalar_types = []<typename... Values>(std::tuple<Values...>*) {
-    return ((!std::is_class_v<Values> && !std::is_union_v<Values>) && ...);
-  }(static_cast<decltype(as_std_tuple(Parameters))*>(nullptr));
-  if constexpr (scalar_types) {
-    return as_std_tuple(Parameters);
-  } else {
-    // Keep references to class template parameter objects, whose identity can
-    // be observed by const-reference arguments. Scalars are stored by value.
-    return []<std::size_t... Is>(std::index_sequence<Is...>) {
-      return std::tuple<decltype(stored_parameter<Parameters.template get<Is>()>())...>{
-          stored_parameter<Parameters.template get<Is>()>()...};
-    }(std::make_index_sequence<std::remove_cv_t<decltype(Parameters)>::size()>{});
-  }
+  // Materialize scalar NTTPs directly.
+  // Preserve references to class parameter objects whose identity is observable.
+  return []<std::size_t... Is>(std::index_sequence<Is...>) {
+    return std::tuple<decltype(stored_parameter<Parameters.template get<Is>()>())...>{
+        stored_parameter<Parameters.template get<Is>()>()...};
+  }(std::make_index_sequence<std::remove_cv_t<decltype(Parameters)>::size()>{});
 }
 
 std::string format_parameter_list(std::span<const std::string> fields);
@@ -64,11 +57,15 @@ std::string describe_parameters(const void* data) {
   return print_parameters(*static_cast<const Values*>(data));
 }
 
+template <auto Parameters>
+// Bloomberg Clang emits zero-filled storage for a static local in a consteval function.
+inline constexpr auto parameter_values = parameter_storage<Parameters>();
+
 // Values specialize only static storage, not executable invocation code.
 template <auto Parameters>
 consteval parameter_data describe_parameter_data() {
-  static constexpr auto values = parameter_storage<Parameters>();
-  using Values = std::remove_cv_t<decltype(values)>;
+  constexpr auto& values = parameter_values<Parameters>;
+  using Values = std::remove_cvref_t<decltype(values)>;
   return {&values, describe_parameters<Values>};
 }
 
@@ -133,7 +130,7 @@ int run_parameterized_test(auto& s, int parameterize_target_idx) {
   using Annotation = typename[:std::meta::type_of(Test.parameterize_annotation):];
   static constexpr auto parameterize_struct =
       std::meta::extract<Annotation>(Test.parameterize_annotation);
-  static constexpr auto indices = std::make_index_sequence<Annotation::N>{};
+  static constexpr auto indices = expansion_indices<Annotation::N>();
   using T = std::remove_reference_t<decltype(*s.value)>;
   static constexpr auto cases = [] {
     std::array<parameter_invocation, Annotation::N> result{};
@@ -144,7 +141,8 @@ int run_parameterized_test(auto& s, int parameterize_target_idx) {
     return result;
   }();
   if (parameterize_target_idx < 0 || parameterize_target_idx >= cases.size()) return 0;
-  auto name = parameter_case_name(Test.name, parameterize_target_idx);
+  static constexpr auto base_name = Test.name;
+  auto name = parameter_case_name(base_name, parameterize_target_idx);
   return execute_parameter_fixture<Suite>(s, cases[parameterize_target_idx], name);
 }
 
@@ -155,7 +153,7 @@ int run_parameterized_template_test(auto& s, int parameterize_target_idx) {
   static constexpr auto template_args_list = std::define_static_array(
       std::meta::template_arguments_of(std::meta::type_of(Test.parameterize_annotation)));
   using Annotation = typename[:std::meta::type_of(Test.parameterize_annotation):];
-  static constexpr auto indices = std::make_index_sequence<Annotation::N>{};
+  static constexpr auto indices = expansion_indices<Annotation::N>();
 
   static constexpr auto name = Test.name;
 
@@ -165,12 +163,12 @@ int run_parameterized_template_test(auto& s, int parameterize_target_idx) {
 
     static constexpr auto test_name = get_parameterized_test_name<name, i>();
 
-    if (i != parameterize_target_idx) continue;
-
-    static constexpr auto specialization = std::meta::substitute(Test.raw_test, template_args);
-    status_code |= run_test<Suite, specialization>(s, test_name);
-
-    break;
+    // Each index is unique. Avoid jumps out of an expansion statement,
+    // which crash Bloomberg Clang f72d85e5 during optimized code generation.
+    if (i == parameterize_target_idx) {
+      static constexpr auto specialization = std::meta::substitute(Test.raw_test, template_args);
+      status_code = run_test<Suite, specialization>(s, test_name);
+    }
   }
 
   return status_code;
@@ -184,7 +182,7 @@ int run_parameterized_dual_test(auto& s, int parameterize_target_idx) {
 
   static constexpr auto template_args_list = std::define_static_array(
       std::meta::template_arguments_of(std::meta::type_of(Test.parameterize_annotation)));
-  static constexpr auto idx_sequence = std::make_index_sequence<parameterize_struct.N>{};
+  static constexpr auto idx_sequence = expansion_indices<parameterize_struct.N>();
   using T = std::remove_reference_t<decltype(*s.value)>;
   static constexpr auto cases = [] {
     std::array<parameter_invocation, Annotation::N> result{};
@@ -198,7 +196,8 @@ int run_parameterized_dual_test(auto& s, int parameterize_target_idx) {
     return result;
   }();
   if (parameterize_target_idx < 0 || parameterize_target_idx >= cases.size()) return 0;
-  auto name = parameter_case_name(Test.name, parameterize_target_idx);
+  static constexpr auto base_name = Test.name;
+  auto name = parameter_case_name(base_name, parameterize_target_idx);
   return execute_parameter_fixture<Suite>(s, cases[parameterize_target_idx], name);
 }
 
@@ -209,7 +208,7 @@ std::string parameter_description(int index) {
   if constexpr (Test.parameterization_type == parameterization_types::Value ||
                 Test.parameterization_type == parameterization_types::Dual) {
     static constexpr auto source = std::meta::extract<annotation>(Test.parameterize_annotation);
-    static constexpr auto indices = std::make_index_sequence<annotation::N>{};
+    static constexpr auto indices = expansion_indices<annotation::N>();
     static constexpr auto cases = [] {
       std::array<parameter_data, annotation::N> output{};
       template for (constexpr auto i : indices) {
@@ -226,7 +225,7 @@ std::string parameter_description(int index) {
                 Test.parameterization_type == parameterization_types::Dual) {
     static constexpr auto groups = std::define_static_array(
         std::meta::template_arguments_of(std::meta::type_of(Test.parameterize_annotation)));
-    static constexpr auto indices = std::make_index_sequence<groups.size()>{};
+    static constexpr auto indices = expansion_indices<groups.size()>();
     template for (constexpr auto i : indices) {
       if (index == i) {
         constexpr auto group = Test.parameterization_type == parameterization_types::Dual

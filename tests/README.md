@@ -1,13 +1,25 @@
 # Testing AnnoTest
 
-Configure with `BUILD_TESTS=ON`, build, and run CTest from the build directory:
+Run from the checkout root in the GCC 16.2.0 or Bloomberg clang-p2996
+dev container. Both use Ninja and CMake 4.4.3. The GCC preset's historical
+`16-1` suffix selects `g++` from PATH.
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++-16 \
-  -DBUILD_TESTS=ON -DBUILD_EXAMPLES=OFF
-cmake --build build
-ctest --test-dir build --output-on-failure
+# GCC
+cmake --preset test-release-gcc-16-1 -DBUILD_EXAMPLES=ON
+cmake --build --preset build-test-release --parallel 2
+ctest --preset test-release
+python3 tools/check_installation.py --build-dir build/test-release
+
+# Bloomberg Clang
+cmake --preset test-release-clang
+cmake --build --preset build-test-release-clang --parallel 2
+ctest --preset test-release-clang
+python3 tools/check_installation.py --build-dir build/test-clang
 ```
+
+The Clang image lacks contracts, so it omits the contract example,
+integration fixture and consumer handler case. All other tests run on both.
 
 Tests require the library's C++26 reflection compiler and Python 3. Python uses
 only its standard library. `BUILD_TESTS=OFF` does not require Python.

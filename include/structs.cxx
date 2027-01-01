@@ -1,3 +1,7 @@
+module;
+#ifdef __clang__
+#include <meta>
+#endif
 
 export module annotest:structs;
 
@@ -84,7 +88,9 @@ struct parameter_source {
   static constexpr auto provider = Provider;
 };
 export template <auto Provider = nullptr>
-struct test_factory {};
+struct test_factory {
+  static constexpr auto provider = Provider;
+};
 export template <typename... Ts>
 struct named_case {
   std::string name;
@@ -151,7 +157,7 @@ concept parameters_t = is_instantiation_of<parameters, T>::value;
 // default-constructs its elements, which parameters and parameterize_pair cannot do.
 template <structural_tuple::tuple_t T>
 constexpr auto as_std_tuple(const T& values) {
-  return [&]<std::size_t... Is>(std::index_sequence<Is...>) {
+  return [&values = values]<std::size_t... Is>(std::index_sequence<Is...>) {
     return std::tuple{values.template get<Is>()...};
   }(std::make_index_sequence<T::size()>{});
 }

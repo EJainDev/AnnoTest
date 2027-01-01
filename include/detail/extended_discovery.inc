@@ -56,12 +56,12 @@ consteval auto get_extended_tests() {
                   (std::meta::is_function(m) ||
                    (std::meta::is_template(m) &&
                     std::meta::can_substitute(
-                        m, std::define_static_array(std::vector<std::meta::info>{}))))) {
+                        m, std::array<std::meta::info, 0>{})))) {
       static constexpr auto member =
           (std::meta::is_function(m)
                ? m
                : std::meta::substitute(m,
-                                       std::define_static_array(std::vector<std::meta::info>{})));
+                                       std::array<std::meta::info, 0>{}));
       static constexpr auto annotations = std::define_static_array(expanded_annotations(member));
 
       std::vector<const char*> test_tags(suite_tags);

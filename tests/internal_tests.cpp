@@ -147,7 +147,7 @@ struct Generated {
   static inline int created, destroyed;
   Generated() { ++created; }
   ~Generated() { ++destroyed; }
-  [[ = test{}, = test_factory{} ]] auto rows() {
+  [[ = test{}, = test_factory{} ]] std::vector<dynamic_case> rows() {
     return std::vector<dynamic_case>{{"a", [] {}}, {"b", [] {}}};
   }
   [[ = test{}, = disallows_os{operating_system::windows, operating_system::linux_os,

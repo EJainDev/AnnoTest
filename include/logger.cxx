@@ -71,33 +71,5 @@ struct formatter<annotest::failure_types> : formatter<std::string> {
 };
 }  // namespace std
 namespace annotest {
-void sanitize_xml_field(std::string& text) {
-  for (unsigned char c : text)
-    if (c < 32 || c >= 128) {
-      text = xml_text(text);
-      return;
-    }
-}
-
-// Serialization is the last use of the report's text fields.
-std::string xml_report(suite_xml_log& report) {
-  sanitize_xml_field(report.name);
-  sanitize_xml_field(report.timestamp);
-  for (auto& test : report.testcases) {
-    sanitize_xml_field(test.test_class);
-    sanitize_xml_field(test.name);
-    sanitize_xml_field(test.sysout);
-    sanitize_xml_field(test.syserr);
-    for (auto& entry : test.skip_entries) sanitize_xml_field(entry.message);
-    for (auto& entry : test.properties) {
-      sanitize_xml_field(entry.name);
-      sanitize_xml_field(entry.value);
-    }
-    for (auto& failure : test.failures) {
-      sanitize_xml_field(failure.message);
-      failure.cdata.sanitize_xml = true;
-    }
-  }
-  return xml::to_xml(report);
-}
+std::string xml_report(suite_xml_log& report);
 }  // namespace annotest

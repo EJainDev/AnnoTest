@@ -1,3 +1,7 @@
+module;
+#ifdef __clang__
+#include <meta>
+#endif
 export module annotest:utils;
 
 import std;

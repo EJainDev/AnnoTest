@@ -14,12 +14,27 @@ checks, invalid-program compilation checks, and native backend checks. Deliberat
 failures in the C++ fixtures are verified by the Python harness; use CTest to run
 the complete suite.
 
+In the GCC 16.2.0 container, use the following commands. The historical
+``gcc-16-1`` preset name selects ``g++`` from PATH.
+
 .. code-block:: sh
 
    cmake --preset test-release-gcc-16-1 -DBUILD_EXAMPLES=ON
    cmake --build --preset build-test-release --parallel 2
    ctest --preset test-release
    python3 tools/check_installation.py --build-dir build/test-release
+
+In the Bloomberg Clang container, run the same checks with its own build tree.
+
+.. code-block:: sh
+
+   cmake --preset test-release-clang
+   cmake --build --preset build-test-release-clang --parallel 2
+   ctest --preset test-release-clang
+   python3 tools/check_installation.py --build-dir build/test-clang
+
+Clang omits the contract example, the contract integration test and the
+consumer handler case. All other cases run on both compilers.
 
 The tests cover annotations and discovery, assertions and expectations,
 parameterization, fresh and shared fixtures, nested suites, suite hooks,
@@ -41,7 +56,7 @@ Runnable examples are also registered in CTest.
 Branch coverage
 ---------------
 
-Linux CI enforces at least 95% reachable runtime source-associated branch
+The GCC job in Linux CI enforces at least 95% reachable runtime source-associated branch
 coverage. The audit merges template instances for simple conditions and records
 documented unreachable outcomes separately. Constant evaluation and invalid
 declarations are verified by compilation checks. The metric covers the emitted

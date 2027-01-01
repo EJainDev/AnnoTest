@@ -29,10 +29,8 @@ void end_extensions(std::span<const std::shared_ptr<test_listener>> entered);
 
 template <auto Test, typename T>
 auto invoke_factory(T& object) {
-  constexpr auto provider_info =
-      std::meta::template_arguments_of(std::meta::type_of(Test.parameterize_annotation))[0];
-  constexpr auto provider =
-      std::meta::extract<typename[:std::meta::type_of(provider_info):]>(provider_info);
+  using Factory = typename[:std::meta::type_of(Test.parameterize_annotation):];
+  constexpr auto provider = Factory::provider;
   if constexpr (std::is_null_pointer_v<decltype(provider)>) {
     if constexpr (requires { object.[:Test.test:](); })
       return object.[:Test.test:]();
@@ -79,7 +77,7 @@ std::shared_ptr<suite_hook_state> make_suite_hooks(const std::string& name,
       Suite.before_all_hooks.size > 0 || Suite.after_all_hooks.size > 0;
   auto before = +[] {
     static constexpr auto hooks = Suite.before_all_hooks;
-    static constexpr auto indices = std::make_index_sequence<hooks.size>{};
+    static constexpr auto indices = expansion_indices<hooks.size>();
     template for (constexpr auto i : indices) {
       current_phase = "before_all";
       invoke_test_method<hooks.data[i], T>(nullptr);
@@ -87,7 +85,7 @@ std::shared_ptr<suite_hook_state> make_suite_hooks(const std::string& name,
   };
   auto after = +[] {
     static constexpr auto hooks = Suite.after_all_hooks;
-    static constexpr auto indices = std::make_index_sequence<hooks.size>{};
+    static constexpr auto indices = expansion_indices<hooks.size>();
     template for (constexpr auto i : indices) {
       current_phase = "after_all";
       try {

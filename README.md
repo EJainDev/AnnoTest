@@ -58,8 +58,7 @@ or [JUnit Jupiter](https://anno-test.readthedocs.io/en/latest/project/junit.html
 Check [compatibility and known gaps](docs/source/project/compatibility.rst)
 before choosing a toolchain.
 
-The [dev container](.devcontainer/devcontainer.json) includes GCC 16.2,
-CMake 4.4.3, Ninja, and Python 3 for the self-tests.
+Choose the [GCC 16.2.0](.devcontainer/gcc/devcontainer.json) or [Bloomberg Clang](.devcontainer/clang/devcontainer.json) dev container. Both provide CMake 4.4.3, Ninja and Python 3.
 
 1. Start Docker with Linux x86-64 container support and install the **Dev Containers** extension in VS Code.
 2. Clone this repository and open its root folder in VS Code.
@@ -69,19 +68,44 @@ CMake 4.4.3, Ninja, and Python 3 for the self-tests.
    or [build and run](#build-and-run) the repository tests. The first configuration
    needs network access to fetch dependencies.
 
+### Check both compilers
+
+For AnnoTest 1.0.1, select each container in turn. In its terminal, use a separate build tree for each compiler.
+
+```sh
+out="build/check-$CXX"
+cmake -S . -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON
+cmake --build "$out" -j2
+ctest --test-dir "$out" --output-on-failure
+```
+
+The pinned Bloomberg image (Clang 21, `f72d85e5`) uses libc++ and `-stdlib=libc++ -freflection-latest`.
+Its library lacks C++26 contracts. When `ANNOTEST_HAS_CONTRACTS` is zero,
+the contract assertion and expectation helpers, custom handler, contract fixture,
+contract example and consumer handler case are unavailable. Native backtraces
+replace `std::stacktrace` where necessary. Give annotated factories an explicit
+return type such as `std::vector<dynamic_case>`. The pinned Clang fork omits
+members with deduced return types from `std::meta::members_of`, so factories
+declared with a deduced `auto` return type can silently disappear from discovery.
+
+To use an existing SerialXML 1.0.5 install, add
+`-DANNOTEST_USE_INSTALLED_SERIALXML=ON -DCMAKE_PREFIX_PATH=/path/to/prefix`.
+Supply that prefix to consumers of the installed AnnoTest package too.
+Build SerialXML with the same compiler and standard library as AnnoTest.
+
 ## Requirements
 
-AnnoTest implements Linux, macOS, and native Windows backends. Use **GCC 16 or
-newer, CMake 4.3.3 or newer, and Ninja**, with C++26 reflection, annotations,
-standard-library modules, and contracts. Release archives target Linux x86-64.
+AnnoTest implements Linux, macOS, and native Windows backends. The verified Linux x86-64 toolchains are GCC 16.2.0 and Bloomberg clang-p2996
+with CMake 4.4.3 and Ninja. Both provide C++26 reflection, annotations and
+standard-library modules. Contracts are optional. Release archives target Linux x86-64.
 Linux x86-64 is the verified platform. The macOS and Windows backends are
 experimental pending native validation. The instructions below cover source builds.
 
 - CMake minimum: 4.3.3. The experimental `import std` setting is version-sensitive.
-- C++ standard: 26, with `-freflection` propagated by the library target.
+- C++ standard: 26, with `-freflection` (GCC) or `-freflection-latest` (Clang) propagated by the library target.
 - Python 3 is required only when `BUILD_TESTS=ON`.
-- CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/7ad88be28ceece1d6d41da72754c6cf2c969fd6d)
-  and [SerialXML v1.0.4.1](https://github.com/EJainDev/SerialXML/releases/tag/v1.0.4.1)
+- CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/3c6ff88fdb612c7100d682652114e66526edaff4)
+  and [SerialXML 1.0.5](https://github.com/EJainDev/SerialXML/tree/2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb)
   at fixed commits. The first configuration needs Git and network access unless
   you supply [local source trees](docs/source/installation.rst).
 - macOS uses Homebrew GCC; Apple Clang does not provide the required reflection support.
@@ -117,17 +141,18 @@ executables have an `.exe` suffix on Windows. Python tests use UTF-8 report outp
 
 ## Build and run
 
-From the repository root, with the supported toolchain available:
+From the repository root in either dev container, let CMake use its `CXX`.
+Use a fresh build directory when changing compilers.
 
 ```sh
 cmake -S . -B build -G Ninja \
-  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
 
-Use your GCC compiler path if `g++` selects another version. Examples are built by
+Outside a container, set `CXX` to the chosen compiler before configuring. Examples are built by
 default for a standalone checkout; embedded builds default to the library only.
 Self-tests are opt-in. To build only the library, set `BUILD_TESTS=OFF` and
 `BUILD_EXAMPLES=OFF`.
@@ -308,7 +333,11 @@ set(CMAKE_CXX_MODULE_STD ON)
 project(MyTests LANGUAGES CXX)
 if(CMAKE_VERSION VERSION_LESS 4.4)
   # Enable reflection when using CMake 4.3.
-  string(APPEND CMAKE_CXX_FLAGS " -freflection")
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    string(APPEND CMAKE_CXX_FLAGS " -freflection-latest")
+  else()
+    string(APPEND CMAKE_CXX_FLAGS " -freflection")
+  endif()
 endif()
 
 enable_testing()
@@ -321,11 +350,11 @@ target_link_libraries(my_tests PRIVATE annotest::annotest)
 annotest_discover_tests(my_tests)
 ```
 
-Configure with `cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++`, build, then
-run `ctest --test-dir build --output-on-failure`. Configure `import std` before
-`project()` in the consumer. With CMake 4.3, set `-freflection` in the top-level
-`CMAKE_CXX_FLAGS` after `project()`. CMake 4.4 propagates reflection options
-through the library target.
+In either container, use `cmake -S . -B build -G Ninja` with a fresh build
+directory. Configure `import std` before `project()`. With CMake 4.3, the shared
+standard module needs `-freflection` for GCC or `-freflection-latest` for Bloomberg
+Clang in the top-level `CMAKE_CXX_FLAGS` after `project()`. CMake 4.4 propagates
+reflection options through the library target. Clang also needs libc++.
 
 For FetchContent, replace `add_subdirectory` with the following, substituting a
 published commit containing this API for `<commit>`:
@@ -345,22 +374,22 @@ To install a standalone library build into a local prefix:
 
 ```sh
 cmake -S . -B build/install -G Ninja \
-  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF
 cmake --build build/install --parallel 2
 cmake --install build/install --prefix "$PWD/install"
 ```
 
-Both dependencies are installed into the same prefix. Keep the three packages
+By default both dependencies are installed into the same prefix. Keep the three packages
 together when relocating the installation.
-The installed contract handler is available as `<annotest_contract.h>`.
+On builds with contracts, the handler is available as `<annotest_contract.h>`.
 
 In the consumer CMake project above, replace `add_subdirectory` with
 `find_package(AnnoTest CONFIG REQUIRED)`. Keep the compiler, standard-module setup,
 executable, link target and discovery call. Configure and run with:
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ \
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/absolute/path/to/install
 cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure

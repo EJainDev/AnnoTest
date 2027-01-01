@@ -107,23 +107,18 @@ struct property_xml_log {
   [[= xml::attribute]] std::string value;
 };
 struct test_xml_log {
-  [[ = xml::attribute, = xml::name{"classname"} ]] std::string test_class;
-  [[= xml::attribute]] std::string name;
-  [[= xml::attribute]] double time;
-  [[= xml::attribute]] std::string file;
-  [[= xml::attribute]] std::size_t line = 0;
-  [[= xml::skip]] bool failed = false;
-  [[= xml::attribute]] unsigned int errors;
+  std::string test_class;
+  std::string name;
+  double time;
+  std::string file;
+  std::size_t line = 0;
+  bool failed = false;
+  unsigned int errors;
 
-  [[= xml::name{"system-out"}]] std::string sysout;
-  [[= xml::name{"system-err"}]] std::string syserr;
+  std::string sysout;
+  std::string syserr;
 
-  [[ = xml::raw, = xml::iter{"failure", "failures"},
-     = xml::exclude_on_empty ]] std::vector<failure_xml_log>
-      failures;
-  [[ = xml::raw, = xml::iter{"skipped", "skipped"},
-     = xml::exclude_on_empty ]] std::vector<skipped_xml_log>
-      skip_entries;
-  [[ = xml::iter{"property", "properties"}, = xml::exclude_on_empty ]] std::vector<property_xml_log>
-      properties;
+  std::vector<failure_xml_log> failures;
+  std::vector<skipped_xml_log> skip_entries;
+  std::vector<property_xml_log> properties;
 };
