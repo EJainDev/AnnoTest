@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a relocated installation and a separate FetchContent consumer.
+"""Verify relocated solo/mixed installations and a separate FetchContent consumer.
 
 Run after building AnnoTest. Uses only Python's standard library. The producer's
 CMake cache controls compiler, configuration and install directory overrides.
@@ -66,10 +66,13 @@ def main():
             if forbidden.replace("\\", "/") in contents:
                 raise RuntimeError(f'Non-relocatable path {forbidden} in {path}')
 
-    for mode in ('installed', 'fetchcontent'):
+    for mode in ('installed', 'mixed-before', 'mixed-after', 'fetchcontent'):
         build = workspace / mode
-        options = [f'-DAnnoTest_DIR={configs[0].parent}'] if mode == 'installed' else [
+        options = [f'-DAnnoTest_DIR={configs[0].parent}'] if mode != 'fetchcontent' else [
             f'-DANNOTEST_SOURCE_DIR={source}']
+        if mode.startswith('mixed-'):
+            options += [f'-DMIXED_TUPLE_ORDER={mode.removeprefix("mixed-")}',
+                        f'-DCMAKE_PREFIX_PATH={relocated}']
         if cache_value(cache, 'ANNOTEST_USE_INSTALLED_SERIALXML') == 'ON':
             options.append(f"-DSerialXML_DIR={cache_value(cache, 'SerialXML_DIR')}")
             if mode == 'fetchcontent':
@@ -97,7 +100,7 @@ def main():
         if data['schema_version'] != 1 or actual != expected:
             raise RuntimeError(f'{mode} JSON discovery mismatch: {data}')
         run(ctest, '--test-dir', build, '-C', args.config, '--output-on-failure')
-    print('Relocated installation and FetchContent consumers passed', flush=True)
+    print('Relocated solo and mixed-module installations and FetchContent consumers passed', flush=True)
 
 
 if __name__ == '__main__':

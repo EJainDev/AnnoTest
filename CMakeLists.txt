@@ -43,12 +43,43 @@ option(BUILD_TESTS "Enable building of tests" OFF)
 option(BUILD_EXAMPLES "Enable building of examples" ${PROJECT_IS_TOP_LEVEL})
 option(BUILD_BENCHMARKS "Build compile-time comparisons against GoogleTest" OFF)
 
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+# Keep the public structural_tuple module on a single, independently
+# identifiable target. A project that already provides StructuralTuple must
+# not get a second definition of the same named C++ module.
 if(ANNOTEST_USE_INSTALLED_SERIALXML)
   find_package(SerialXML 1.0.5 EXACT CONFIG REQUIRED)
 endif()
-
-include(GNUInstallDirs)
-include(CMakePackageConfigHelpers)
+if(NOT TARGET structural_tuple::structural_tuple)
+  add_library(structural_tuple STATIC)
+  add_library(structural_tuple::structural_tuple ALIAS structural_tuple)
+  target_sources(structural_tuple PUBLIC FILE_SET modules TYPE CXX_MODULES
+    FILES deps/structural_tuple/structural_tuple.cxx)
+  target_compile_features(structural_tuple PUBLIC cxx_std_26)
+  target_compile_options(structural_tuple PUBLIC ${annotest_reflection})
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(structural_tuple PUBLIC -stdlib=libc++)
+    target_link_options(structural_tuple PUBLIC -stdlib=libc++)
+  endif()
+  install(TARGETS structural_tuple EXPORT structural_tuple_targets
+    FILE_SET modules DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/structural_tuple"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  set(tuple_package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/StructuralTuple")
+  install(EXPORT structural_tuple_targets NAMESPACE structural_tuple::
+    CXX_MODULES_DIRECTORY cxx-modules DESTINATION "${tuple_package_dir}")
+  configure_package_config_file(cmake/StructuralTupleConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfig.cmake"
+    INSTALL_DESTINATION "${tuple_package_dir}")
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfigVersion.cmake"
+    VERSION 1.1.0 COMPATIBILITY SameMajorVersion)
+  install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfigVersion.cmake"
+    DESTINATION "${tuple_package_dir}")
+endif()
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/AnnoTest")
@@ -78,9 +109,7 @@ target_sources(
          CXX_MODULES
          BASE_DIRS
          "${CMAKE_CURRENT_SOURCE_DIR}/include"
-         "${CMAKE_CURRENT_SOURCE_DIR}/deps/structural_tuple"
          FILES
-         "${CMAKE_CURRENT_SOURCE_DIR}/deps/structural_tuple/structural_tuple.cxx"
          "${CMAKE_CURRENT_SOURCE_DIR}/include/sources.cxx"
          "${CMAKE_CURRENT_SOURCE_DIR}/include/matcher_core.cxx"
          "${CMAKE_CURRENT_SOURCE_DIR}/include/collection_matchers.cxx"
@@ -118,6 +147,7 @@ else()
           DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/annotest/serial_xml")
 endif()
 target_compile_features(annotest PUBLIC cxx_std_26)
+target_link_libraries(annotest PUBLIC structural_tuple::structural_tuple)
 
 # libstdc++ builds do not all provide std::stacktrace or the same support
 # library.

@@ -1,7 +1,12 @@
 @PACKAGE_INIT@
 
+include(CMakeFindDependencyMacro)
+if(NOT TARGET structural_tuple::structural_tuple)
+  find_dependency(StructuralTuple 1.1.0 EXACT CONFIG
+    HINTS "${CMAKE_CURRENT_LIST_DIR}/../StructuralTuple")
+endif()
+
 if(@ANNOTEST_USE_INSTALLED_SERIALXML@)
-  include(CMakeFindDependencyMacro)
   find_dependency(SerialXML 1.0.5 EXACT CONFIG)
 endif()
 

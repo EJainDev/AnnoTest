@@ -275,12 +275,20 @@ void expect_contains(T&& first, U&& second, std::string_view message,
 template <typename T>
 void expect_true(T&& value, std::string_view message,
                  std::source_location location = std::source_location::current()) {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, bool> &&
+                !std::is_volatile_v<std::remove_reference_t<T>>) {
+    if (value) return;
+  }
   scoped_message context{std::string(message), location};
   expect_true(std::forward<T>(value), location);
 }
 template <typename T>
 void expect_false(T&& value, std::string_view message,
                   std::source_location location = std::source_location::current()) {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, bool> &&
+                !std::is_volatile_v<std::remove_reference_t<T>>) {
+    if (!value) return;
+  }
   scoped_message context{std::string(message), location};
   expect_false(std::forward<T>(value), location);
 }

@@ -1,6 +1,8 @@
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import xml.etree.ElementTree as ET
+from unittest.mock import patch
 
 from support import RunnerTest
 
@@ -45,12 +47,16 @@ class ReportingTests(RunnerTest):
             self.assertIn("require different files", result.stdout + result.stderr)
 
     def test_complete_failure_report(self):
-        _, root, case = self.single_case("BehaviorTests", "explicit_source_location", 1)
+        started = datetime.now(timezone.utc).replace(microsecond=0)
+        with patch.dict("os.environ", {"TZ": "GMT+8"}):
+            _, root, case = self.single_case("BehaviorTests", "explicit_source_location", 1)
         # Only time, timestamp, absolute source prefix, and stack frames vary.
         attributes = dict(root.attrib)
         self.assertTrue(attributes.pop("file").replace("\\", "/").endswith("/tests/behavior_tests.cpp"))
         attributes.pop("time")
-        attributes.pop("timestamp")
+        timestamp = datetime.strptime(attributes.pop("timestamp"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        self.assertLessEqual(started, timestamp)
+        self.assertLessEqual(timestamp, datetime.now(timezone.utc))
         self.assertEqual(attributes, {"name": "BehaviorTests", "tests": "1",
                                      "failures": "1", "skipped": "0", "errors": "0"})
         attributes = dict(case.attrib)

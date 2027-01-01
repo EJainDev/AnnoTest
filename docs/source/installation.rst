@@ -29,7 +29,13 @@ It needs no downloads and installs a self-contained AnnoTest package.
   writes XML reports.
   The source revision is ``2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb``.
 
-Move the entire install prefix together. To use a separately installed SerialXML 1.0.5, configure AnnoTest with
+Move the entire install prefix together. StructuralTuple 1.1.0 is installed
+alongside AnnoTest as its own CMake package. Consumers may link
+``structural_tuple::structural_tuple`` and import its module directly. An
+already-discovered matching StructuralTuple target is reused rather than
+compiling a second named module.
+
+To use a separately installed SerialXML 1.0.5, configure AnnoTest with
 ``-DANNOTEST_USE_INSTALLED_SERIALXML=ON -DCMAKE_PREFIX_PATH=/path/to/serialxml``.
 Pass both install prefixes to downstream consumers via CMAKE_PREFIX_PATH.
 Use matching compiler, standard library and reflection options throughout.

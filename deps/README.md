@@ -5,7 +5,11 @@ respective LICENSE files. Keep those notices and install them with AnnoTest.
 
 - StructuralTuple v1.1 consists of one module, copied unchanged from
   `include/structural_tuple.cxx`. It supplies public parameter types, tuple
-  operations and structured bindings. Tests also import it directly.
+  operations and structured bindings. It is built and installed as the canonical
+  `structural_tuple::structural_tuple` target, rather than embedded in the
+  AnnoTest module file set. If a consuming project already supplies that
+  target, both packages reuse it. This keeps the public tuple types and module
+  identity shared between AnnoTest and consumers importing StructuralTuple.
 - SerialXML is the writer closure from `include/serial_xml` at the pinned
   revision. Each fragment names its original file. The two core fragments
   with validation and annotations are needed by logger. The remaining seven
@@ -18,3 +22,11 @@ drop import statements and export specifiers, and rename the namespace
 fragment of deps/serial_xml/writer.cxx. Review upstream import edges and run the XML,
 parameterization, failure and relocated installation tests on both compilers.
 The optional installed SerialXML mode still uses the upstream package.
+
+With both pinned Git objects available locally, reproduce the byte-for-byte
+source and license check without fetching anything:
+
+```sh
+python3 tools/verify_vendored.py --serial-xml /path/to/SerialXML \
+    --structural-tuple /path/to/StructuralTuple
+```
