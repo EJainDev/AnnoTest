@@ -73,6 +73,14 @@ def main():
         if mode.startswith('mixed-'):
             options += [f'-DMIXED_TUPLE_ORDER={mode.removeprefix("mixed-")}',
                         f'-DCMAKE_PREFIX_PATH={relocated}']
+            # Locate the package in nonstandard SDK install directories too,
+            # just as we locate AnnoTest above. The before-order case has not
+            # loaded AnnoTestConfig's sibling-package hint yet.
+            tuple_configs = list(relocated.rglob('StructuralTupleConfig.cmake'))
+            if len(tuple_configs) > 1:
+                raise RuntimeError(f'Expected at most one installed StructuralTuple config, found {tuple_configs}')
+            if tuple_configs:
+                options.append(f'-DStructuralTuple_DIR={tuple_configs[0].parent}')
         if cache_value(cache, 'ANNOTEST_USE_INSTALLED_SERIALXML') == 'ON':
             options.append(f"-DSerialXML_DIR={cache_value(cache, 'SerialXML_DIR')}")
             if mode == 'fetchcontent':
