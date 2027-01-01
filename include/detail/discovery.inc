@@ -75,9 +75,20 @@ consteval void validate_test_names(std::span<const internal_test> tests) {
     throw std::logic_error(discovery_format("Duplicate test name: {}", duplicate));
 }
 
-consteval std::optional<std::size_t> basic_test_count(std::meta::info type) {
+// Retain the annotated members found by eligibility checking for the full
+// basic-discovery pass. Only constant evaluation consumes this metadata.
+struct basic_member {
+  std::meta::info member, annotation, kind;
+};
+struct basic_suite {
+  std::size_t test_count;
+  std::span<const basic_member> annotated;
+};
+
+consteval std::optional<basic_suite> basic_test_count(std::meta::info type) {
   if (!expanded_annotations(type).empty()) return std::nullopt;
   std::size_t count = 0;
+  std::vector<basic_member> annotated;
   for (auto member : inherited_members(type)) {
     if (std::meta::is_template(member)) return std::nullopt;
     // The three built-in annotations below cannot be composed. Any other
@@ -90,8 +101,9 @@ consteval std::optional<std::size_t> basic_test_count(std::meta::info type) {
     if (annotation_type == ^^test<>) ++count;
     else if (annotation_type != (^^before_each<>) &&
              annotation_type != (^^after_each<>)) return std::nullopt;
+    annotated.push_back({member, annotations[0], annotation_type});
   }
-  return count;
+  return basic_suite{count, std::define_static_array(annotated)};
 }
 
 template <std::meta::info Type>
@@ -104,7 +116,7 @@ consteval suite_discovery get_basic_tests() {
   static constexpr auto storage = [] {
     struct basic_storage {
       suite_test suite;
-      std::array<internal_test, *basic_annotations<type>> tests;
+      std::array<internal_test, basic_annotations<type>->test_count> tests;
     };
     basic_storage data{};
     std::size_t count = 0;
@@ -117,11 +129,7 @@ consteval suite_discovery get_basic_tests() {
         std::string_view(result.name).find_first_of("\r\n\t") != std::string_view::npos)
       throw std::logic_error("Suite names must not contain tabs or line breaks");
     std::vector<std::meta::info> before_hooks, after_hooks;
-    auto members = inherited_members(type);
-    for (auto member : members) {
-      auto annotations = std::meta::annotations_of(member);
-      if (annotations.empty()) continue;
-      auto annotation_type = std::meta::remove_cv(std::meta::type_of(annotations[0]));
+    for (const auto& [member, annotation, annotation_type] : basic_annotations<type>->annotated) {
       if (!std::meta::is_public(member))
         throw std::logic_error(discovery_format(
             "Annotated test and lifecycle methods must be public: {}",
@@ -130,7 +138,7 @@ consteval suite_discovery get_basic_tests() {
         throw std::logic_error(discovery_format("Annotated methods must not be deleted: {}",
                                                std::meta::identifier_of(member)));
       if (annotation_type == ^^test<>) {
-        auto info = std::meta::extract<test<>>(annotations[0]);
+        auto info = std::meta::extract<test<>>(annotation);
         if (info.repetitions == 0 || info.repetitions > 1000000)
           throw std::logic_error("Test repetitions must be between 1 and 1000000");
         if (!not_has_required_parameter(member))
