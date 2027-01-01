@@ -52,6 +52,10 @@ def main():
     licenses = list(relocated.rglob('licenses/AnnoTest/LICENSE'))
     if len(licenses) != 1 or licenses[0].read_bytes() != (source / 'LICENSE').read_bytes():
         raise RuntimeError('Installed AnnoTest license is missing or differs from the source')
+    for dependency in ('structural_tuple', 'serial_xml'):
+        notices = list(relocated.rglob(f'licenses/{dependency}/LICENSE'))
+        if len(notices) != 1 or notices[0].read_bytes() != (source / 'deps' / dependency / 'LICENSE').read_bytes():
+            raise RuntimeError(f'Incorrect installed notice for {dependency}')
     configs = list(relocated.rglob('AnnoTestConfig.cmake'))
     if len(configs) != 1:
         raise RuntimeError(f'Expected one installed AnnoTest config, found {configs}')
@@ -70,11 +74,6 @@ def main():
             options.append(f"-DSerialXML_DIR={cache_value(cache, 'SerialXML_DIR')}")
             if mode == 'fetchcontent':
                 options.append('-DANNOTEST_USE_INSTALLED_SERIALXML=ON')
-        if mode == 'fetchcontent':
-            for dependency in ('STRUCTURAL_TUPLE', 'SERIAL_XML'):
-                key = f'FETCHCONTENT_SOURCE_DIR_{dependency}'
-                if any(line.startswith(key + ':') for line in cache.splitlines()):
-                    options.append(f'-D{key}={cache_value(cache, key)}')
         run(args.cmake, '-S', source / 'tests/consumer', '-B', build, '-G', 'Ninja',
             f'-DCMAKE_CXX_COMPILER={compiler}', f'-DCMAKE_BUILD_TYPE={args.config}', *options)
         run(args.cmake, '--build', build, '--config', args.config, '--parallel', args.parallel)

@@ -1,7 +1,15 @@
+module;
+#ifdef __clang__
+#include <meta>
+#endif
 module annotest;
 
 import std;
+#ifdef ANNOTEST_USE_INSTALLED_SERIALXML
 import serial_xml;
+#else
+import :xml_writer;
+#endif
 
 namespace annotest {
 namespace {

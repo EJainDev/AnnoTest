@@ -3,7 +3,7 @@
 Choose the GCC 16.2.0 or Bloomberg clang-p2996 dev container. Both provide
 Ninja and CMake 4.4.3 (minimum 4.3.3). Run from the repository root.
 The container sets `CXX` and the Clang container supplies libc++ and the
-reflection flags. Git fetches pinned StructuralTuple and SerialXML sources.
+reflection flags. The default build uses the embedded dependencies.
 
 ```sh
 out="$PWD/build/starter-$CXX"

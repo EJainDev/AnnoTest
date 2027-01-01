@@ -33,7 +33,7 @@ else()
     message(FATAL_ERROR "Expected the installed AnnoTest package to reject 0.9")
   endif()
   find_package(AnnoTest 1.0.1 EXACT CONFIG REQUIRED PATHS "${package_dir}" NO_DEFAULT_PATH)
-  if(NOT "${SerialXML_VERSION}" VERSION_EQUAL "1.0.5")
+  if(TARGET serial_xml::serial_xml AND NOT "${SerialXML_VERSION}" VERSION_EQUAL "1.0.5")
     message(FATAL_ERROR "Expected SerialXML 1.0.5, got '${SerialXML_VERSION}'")
   endif()
   # Including the package twice must be harmless.

@@ -80,15 +80,21 @@ void expect_not_equal(auto expected, auto actual,
 
 void expect_true(auto value, const std::source_location& loc = std::source_location::current()) {
   if (!value) {
-    add_failure_expect(
-        diagnostic_format("Expectation failed: expected true, got false for {}", value), loc);
+    if constexpr (std::same_as<decltype(value), bool>)
+      add_failure_expect("Expectation failed: expected true, got false for false", loc);
+    else
+      add_failure_expect(
+          diagnostic_format("Expectation failed: expected true, got false for {}", value), loc);
   }
 }
 
 void expect_false(auto value, const std::source_location& loc = std::source_location::current()) {
   if (value) {
-    add_failure_expect(
-        diagnostic_format("Expectation failed: expected false, got true for {}", value), loc);
+    if constexpr (std::same_as<decltype(value), bool>)
+      add_failure_expect("Expectation failed: expected false, got true for true", loc);
+    else
+      add_failure_expect(
+          diagnostic_format("Expectation failed: expected false, got true for {}", value), loc);
   }
 }
 

@@ -1,3 +1,4 @@
+include(FetchContent)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 block(SCOPE_FOR VARIABLES)
 set(BUILD_GMOCK OFF)

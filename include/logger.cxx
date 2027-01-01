@@ -5,9 +5,14 @@ import :diagnostics;
 
 import :exceptions;
 
+#ifdef ANNOTEST_USE_INSTALLED_SERIALXML
 import serial_xml;
-
 namespace xml = serial_xml;
+#else
+#include "serial_xml/validation.inc"
+#include "serial_xml/annotations.inc"
+namespace xml = annotest_xml;
+#endif
 
 namespace annotest {
 // clang-format off

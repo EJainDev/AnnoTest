@@ -28,6 +28,15 @@ struct ConsumerTests {
   [[= test{}]] void public_matchers_and_failure_capture() {
     assert_true(ready);
     assert_near(0u, 1u, 1u);
+    auto boolean_failures = capture_failures([] {
+      expect_true(false);
+      expect_false(true);
+    });
+    assert_equal(2u, boolean_failures.size());
+    assert_equal(std::string("Expectation failed: expected true, got false for false"),
+                 boolean_failures.at(0).message);
+    assert_equal(std::string("Expectation failed: expected false, got true for true"),
+                 boolean_failures.at(1).message);
     assert_that(std::vector{1, 2}, unordered_elements_are(gt(0), eq(1)));
     auto failures = capture_failures([] {
       expect_near(1u, 3u, 1u, "outside tolerance");
