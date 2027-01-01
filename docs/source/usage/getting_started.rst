@@ -31,8 +31,7 @@ these tools on your host.
    Select the desired compiler. Wait for the image to build, then open a new terminal in VS Code.
 
 Run the remaining commands from the repository root in that terminal.
-Keep network access available for the first CMake configuration so Git
-can fetch the pinned dependencies.
+The default CMake configuration uses embedded dependencies.
 
 For a native build, follow :doc:`/installation`. On native Windows, use
 UCRT64 and append ``.exe`` when running binaries.

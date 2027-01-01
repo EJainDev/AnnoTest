@@ -248,9 +248,24 @@ std::chrono::steady_clock::time_point begin_suite(std::string_view suite_name, c
   suite_log.name = std::string(suite_name);
   suite_log.file = file;
   suite_log.total_tests = 0;
-  if (timestamp)
-    suite_log.timestamp = std::format(
-        "{:%FT%TZ}", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+  if (timestamp) {
+    // The report timestamp is always UTC ISO-8601. Computing the civil date
+    // directly avoids instantiating the generic chrono formatting engine.
+    using namespace std::chrono;
+    const auto now = floor<seconds>(system_clock::now());
+    const auto day = floor<days>(now);
+    const year_month_day date{day};
+    const hh_mm_ss time{now - day};
+    char result[32];
+    const int year = int(date.year());
+    std::snprintf(result, sizeof(result), "%s%04u-%02u-%02uT%02lld:%02lld:%02lldZ",
+                  year < 0 ? "-" : "", static_cast<unsigned>(year < 0 ? -year : year),
+                  unsigned(date.month()), unsigned(date.day()),
+                  static_cast<long long>(time.hours().count()),
+                  static_cast<long long>(time.minutes().count()),
+                  static_cast<long long>(time.seconds().count()));
+    suite_log.timestamp = result;
+  }
 
   if (brief_output) return suite_start;
   if (!filtered) {

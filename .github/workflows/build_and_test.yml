@@ -72,10 +72,7 @@ jobs:
                         echo "AnnoTest $SOURCE_SHA"
                         g++ --version
                         cmake --version
-                        for dep in serial_xml structural_tuple; do
-                          printf '%s ' "$dep"
-                          git -C "build/test-release/_deps/$dep-src" rev-parse HEAD
-                        done
+                        cat deps/REVISIONS
                       } > build/test-release/provenance.txt
                       cat build/test-release/provenance.txt
                       cmake --build --preset build-test-release --parallel 2
@@ -174,10 +171,7 @@ jobs:
                         echo "AnnoTest $SOURCE_SHA"
                         clang++ --version
                         cmake --version
-                        for dep in serial_xml structural_tuple; do
-                          printf '%s ' "$dep"
-                          git -C "build/test-clang/_deps/$dep-src" rev-parse HEAD
-                        done
+                        cat deps/REVISIONS
                       } > build/test-clang/provenance.txt
                       cat build/test-clang/provenance.txt
                       cmake --build build/test-clang --parallel 2

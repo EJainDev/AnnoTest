@@ -38,68 +38,57 @@ if(NOT ANNOTEST_HAS_REFLECTION)
 endif()
 option(ANNOTEST_USE_INSTALLED_SERIALXML "Require installed SerialXML 1.0.5" OFF)
 
-include(FetchContent)
 
 option(BUILD_TESTS "Enable building of tests" OFF)
 option(BUILD_EXAMPLES "Enable building of examples" ${PROJECT_IS_TOP_LEVEL})
 option(BUILD_BENCHMARKS "Build compile-time comparisons against GoogleTest" OFF)
 
-# These dependencies use the same option names. Scope their optional targets so
-# fetching libraries does not alter AnnoTest's build choices.
-block(SCOPE_FOR VARIABLES)
-  set(BUILD_TESTS OFF)
-  set(BUILD_EXAMPLES OFF)
-  set(BUILD_BENCHMARKS OFF)
-
-  # Build the tested sources even when a different release is installed.
-  FetchContent_Declare(
-    structural_tuple
-    GIT_REPOSITORY https://github.com/EJainDev/StructuralTuple.git
-    GIT_TAG 3c6ff88fdb612c7100d682652114e66526edaff4)
-  FetchContent_MakeAvailable(structural_tuple)
-  target_compile_options(structural_tuple PUBLIC ${annotest_reflection})
-  if(NOT TARGET structural_tuple::structural_tuple)
-    add_library(structural_tuple::structural_tuple ALIAS structural_tuple)
-  endif()
-  if(ANNOTEST_USE_INSTALLED_SERIALXML)
-    find_package(SerialXML 1.0.5 EXACT CONFIG REQUIRED)
-  else()
-    FetchContent_Declare(
-      serial_xml
-      GIT_REPOSITORY https://github.com/EJainDev/SerialXML.git
-      GIT_TAG 2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb)
-    FetchContent_MakeAvailable(serial_xml)
-  endif()
-
-endblock()
-
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
+
+# Keep the public structural_tuple module on a single, independently
+# identifiable target. A project that already provides StructuralTuple must
+# not get a second definition of the same named C++ module.
+if(ANNOTEST_USE_INSTALLED_SERIALXML)
+  find_package(SerialXML 1.0.5 EXACT CONFIG REQUIRED)
+endif()
+if(NOT TARGET structural_tuple::structural_tuple)
+  add_library(structural_tuple STATIC)
+  add_library(structural_tuple::structural_tuple ALIAS structural_tuple)
+  target_sources(structural_tuple PUBLIC FILE_SET modules TYPE CXX_MODULES
+    FILES deps/structural_tuple/structural_tuple.cxx)
+  target_compile_features(structural_tuple PUBLIC cxx_std_26)
+  target_compile_options(structural_tuple PUBLIC ${annotest_reflection})
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(structural_tuple PUBLIC -stdlib=libc++)
+    target_link_options(structural_tuple PUBLIC -stdlib=libc++)
+  endif()
+  install(TARGETS structural_tuple EXPORT structural_tuple_targets
+    FILE_SET modules DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/structural_tuple"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  set(tuple_package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/StructuralTuple")
+  install(EXPORT structural_tuple_targets NAMESPACE structural_tuple::
+    CXX_MODULES_DIRECTORY cxx-modules DESTINATION "${tuple_package_dir}")
+  configure_package_config_file(cmake/StructuralTupleConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfig.cmake"
+    INSTALL_DESTINATION "${tuple_package_dir}")
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfigVersion.cmake"
+    VERSION 1.1.0 COMPATIBILITY SameMajorVersion)
+  install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/StructuralTupleConfigVersion.cmake"
+    DESTINATION "${tuple_package_dir}")
+endif()
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/AnnoTest")
 
-# The pinned dependencies hard-code `include` in their install interfaces. Keep
-# their exported include paths consistent with GNUInstallDirs overrides.
 foreach(dependency IN ITEMS structural_tuple serial_xml)
-  if(TARGET ${dependency})
-    get_target_property(is_imported ${dependency} IMPORTED)
-    if(NOT is_imported)
-      get_target_property(dependency_source ${dependency} SOURCE_DIR)
-      if(EXISTS "${dependency_source}/LICENSE")
-        install(FILES "${dependency_source}/LICENSE"
-                DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/${dependency}")
-      endif()
-      get_target_property(include_dirs ${dependency}
-                          INTERFACE_INCLUDE_DIRECTORIES)
-      string(REPLACE "$<INSTALL_INTERFACE:include>"
-                     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
-                     include_dirs "${include_dirs}")
-      set_property(TARGET ${dependency} PROPERTY INTERFACE_INCLUDE_DIRECTORIES
-                                                 "${include_dirs}")
-    endif()
-  endif()
+  install(FILES "deps/${dependency}/LICENSE"
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/${dependency}")
 endforeach()
+install(FILES deps/REVISIONS DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/AnnoTest")
 
 if(BUILD_TESTS)
   include(CTest)
@@ -147,9 +136,18 @@ target_sources(
 target_include_directories(
   annotest PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-target_link_libraries(annotest PUBLIC serial_xml::serial_xml
-                                      structural_tuple::structural_tuple)
+if(ANNOTEST_USE_INSTALLED_SERIALXML)
+  target_compile_definitions(annotest PUBLIC ANNOTEST_USE_INSTALLED_SERIALXML=1)
+  target_link_libraries(annotest PUBLIC serial_xml::serial_xml)
+else()
+  target_sources(annotest PRIVATE FILE_SET xml_writer TYPE CXX_MODULES FILES deps/serial_xml/writer.cxx)
+  # Only these two fragments are needed when a consumer rebuilds the logger BMI.
+  target_include_directories(annotest PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps>)
+  install(FILES deps/serial_xml/annotations.inc deps/serial_xml/validation.inc
+          DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/annotest/serial_xml")
+endif()
 target_compile_features(annotest PUBLIC cxx_std_26)
+target_link_libraries(annotest PUBLIC structural_tuple::structural_tuple)
 
 # libstdc++ builds do not all provide std::stacktrace or the same support
 # library.

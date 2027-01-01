@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a relocated installation and a separate FetchContent consumer.
+"""Verify relocated solo/mixed installations and a separate FetchContent consumer.
 
 Run after building AnnoTest. Uses only Python's standard library. The producer's
 CMake cache controls compiler, configuration and install directory overrides.
@@ -52,6 +52,10 @@ def main():
     licenses = list(relocated.rglob('licenses/AnnoTest/LICENSE'))
     if len(licenses) != 1 or licenses[0].read_bytes() != (source / 'LICENSE').read_bytes():
         raise RuntimeError('Installed AnnoTest license is missing or differs from the source')
+    for dependency in ('structural_tuple', 'serial_xml'):
+        notices = list(relocated.rglob(f'licenses/{dependency}/LICENSE'))
+        if len(notices) != 1 or notices[0].read_bytes() != (source / 'deps' / dependency / 'LICENSE').read_bytes():
+            raise RuntimeError(f'Incorrect installed notice for {dependency}')
     configs = list(relocated.rglob('AnnoTestConfig.cmake'))
     if len(configs) != 1:
         raise RuntimeError(f'Expected one installed AnnoTest config, found {configs}')
@@ -62,19 +66,25 @@ def main():
             if forbidden.replace("\\", "/") in contents:
                 raise RuntimeError(f'Non-relocatable path {forbidden} in {path}')
 
-    for mode in ('installed', 'fetchcontent'):
+    for mode in ('installed', 'mixed-before', 'mixed-after', 'fetchcontent'):
         build = workspace / mode
-        options = [f'-DAnnoTest_DIR={configs[0].parent}'] if mode == 'installed' else [
+        options = [f'-DAnnoTest_DIR={configs[0].parent}'] if mode != 'fetchcontent' else [
             f'-DANNOTEST_SOURCE_DIR={source}']
+        if mode.startswith('mixed-'):
+            options += [f'-DMIXED_TUPLE_ORDER={mode.removeprefix("mixed-")}',
+                        f'-DCMAKE_PREFIX_PATH={relocated}']
+            # Locate the package in nonstandard SDK install directories too,
+            # just as we locate AnnoTest above. The before-order case has not
+            # loaded AnnoTestConfig's sibling-package hint yet.
+            tuple_configs = list(relocated.rglob('StructuralTupleConfig.cmake'))
+            if len(tuple_configs) > 1:
+                raise RuntimeError(f'Expected at most one installed StructuralTuple config, found {tuple_configs}')
+            if tuple_configs:
+                options.append(f'-DStructuralTuple_DIR={tuple_configs[0].parent}')
         if cache_value(cache, 'ANNOTEST_USE_INSTALLED_SERIALXML') == 'ON':
             options.append(f"-DSerialXML_DIR={cache_value(cache, 'SerialXML_DIR')}")
             if mode == 'fetchcontent':
                 options.append('-DANNOTEST_USE_INSTALLED_SERIALXML=ON')
-        if mode == 'fetchcontent':
-            for dependency in ('STRUCTURAL_TUPLE', 'SERIAL_XML'):
-                key = f'FETCHCONTENT_SOURCE_DIR_{dependency}'
-                if any(line.startswith(key + ':') for line in cache.splitlines()):
-                    options.append(f'-D{key}={cache_value(cache, key)}')
         run(args.cmake, '-S', source / 'tests/consumer', '-B', build, '-G', 'Ninja',
             f'-DCMAKE_CXX_COMPILER={compiler}', f'-DCMAKE_BUILD_TYPE={args.config}', *options)
         run(args.cmake, '--build', build, '--config', args.config, '--parallel', args.parallel)
@@ -98,7 +108,7 @@ def main():
         if data['schema_version'] != 1 or actual != expected:
             raise RuntimeError(f'{mode} JSON discovery mismatch: {data}')
         run(ctest, '--test-dir', build, '-C', args.config, '--output-on-failure')
-    print('Relocated installation and FetchContent consumers passed', flush=True)
+    print('Relocated solo and mixed-module installations and FetchContent consumers passed', flush=True)
 
 
 if __name__ == '__main__':

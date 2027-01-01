@@ -65,8 +65,7 @@ Choose the [GCC 16.2.0](.devcontainer/gcc/devcontainer.json) or [Bloomberg Clang
 3. Run **Dev Containers: Reopen in Container** from the Command Palette.
 4. Once the container opens, start a new VS Code terminal in the repository root.
    Follow [Write and run your first test](https://anno-test.readthedocs.io/en/latest/usage/getting_started.html)
-   or [build and run](#build-and-run) the repository tests. The first configuration
-   needs network access to fetch dependencies.
+   or [build and run](#build-and-run) the repository tests.
 
 ### Check both compilers
 
@@ -104,10 +103,9 @@ experimental pending native validation. The instructions below cover source buil
 - CMake minimum: 4.3.3. The experimental `import std` setting is version-sensitive.
 - C++ standard: 26, with `-freflection` (GCC) or `-freflection-latest` (Clang) propagated by the library target.
 - Python 3 is required only when `BUILD_TESTS=ON`.
-- CMake fetches [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/3c6ff88fdb612c7100d682652114e66526edaff4)
+- The [embedded sources](deps/README.md) include [StructuralTuple](https://github.com/EJainDev/StructuralTuple/tree/3c6ff88fdb612c7100d682652114e66526edaff4)
   and [SerialXML 1.0.5](https://github.com/EJainDev/SerialXML/tree/2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb)
-  at fixed commits. The first configuration needs Git and network access unless
-  you supply [local source trees](docs/source/installation.rst).
+  writer code. The default build requires no dependency downloads.
 - macOS uses Homebrew GCC; Apple Clang does not provide the required reflection support.
 - Windows uses MSYS2 UCRT64 GCC and produces native `.exe` files. MSVC is not a
   supported compiler for these C++26 features.

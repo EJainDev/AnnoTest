@@ -19,9 +19,9 @@ clang-p2996 (Clang 21, ``f72d85e5``), Ninja and CMake 4.4.3.
 The minimum CMake version is 4.3.3. Contracts are optional. Apple Clang
 and MSVC are not supported toolchains for these features.
 
-Python 3 is needed for the self-tests and installation checks. The first
-configuration uses Git to fetch two dependencies at fixed commits. Installed
-copies on the build machine do not determine which sources AnnoTest uses.
+Python 3 is needed for the self-tests and installation checks.
+The default build uses the embedded sources listed in ``deps/REVISIONS``.
+It needs no downloads and installs a self-contained AnnoTest package.
 
 * `StructuralTuple <https://github.com/EJainDev/StructuralTuple/tree/3c6ff88fdb612c7100d682652114e66526edaff4>`_
   supplies compile-time parameter sets.
@@ -29,11 +29,13 @@ copies on the build machine do not determine which sources AnnoTest uses.
   writes XML reports.
   The source revision is ``2a1b1b003425a3b7f391c7ea6e818cbfb927c1fb``.
 
-For an offline build, check out the same revisions ahead of time and pass
-their absolute source paths as ``-DFETCHCONTENT_SOURCE_DIR_STRUCTURAL_TUPLE=...``
-and ``-DFETCHCONTENT_SOURCE_DIR_SERIAL_XML=...``. CMake trusts these overrides.
-By default both dependencies install alongside AnnoTest. Move the entire prefix
-together. To use a separately installed SerialXML 1.0.5, configure AnnoTest with
+Move the entire install prefix together. StructuralTuple 1.1.0 is installed
+alongside AnnoTest as its own CMake package. Consumers may link
+``structural_tuple::structural_tuple`` and import its module directly. An
+already-discovered matching StructuralTuple target is reused rather than
+compiling a second named module.
+
+To use a separately installed SerialXML 1.0.5, configure AnnoTest with
 ``-DANNOTEST_USE_INSTALLED_SERIALXML=ON -DCMAKE_PREFIX_PATH=/path/to/serialxml``.
 Pass both install prefixes to downstream consumers via CMAKE_PREFIX_PATH.
 Use matching compiler, standard library and reflection options throughout.

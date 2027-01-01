@@ -98,13 +98,19 @@ void assert_not_equal(auto expected, auto actual,
 
 void assert_true(auto value, const std::source_location& loc = std::source_location::current()) {
   if (!value) {
-    add_failure(diagnostic_format("Assertion failed: expected true, got false for {}", value), loc);
+    if constexpr (std::same_as<decltype(value), bool>)
+      add_failure("Assertion failed: expected true, got false for false", loc);
+    else
+      add_failure(diagnostic_format("Assertion failed: expected true, got false for {}", value), loc);
   }
 }
 
 void assert_false(auto value, const std::source_location& loc = std::source_location::current()) {
   if (value) {
-    add_failure(diagnostic_format("Assertion failed: expected false, got true for {}", value), loc);
+    if constexpr (std::same_as<decltype(value), bool>)
+      add_failure("Assertion failed: expected false, got true for true", loc);
+    else
+      add_failure(diagnostic_format("Assertion failed: expected false, got true for {}", value), loc);
   }
 }
 
@@ -292,12 +298,20 @@ void assert_contains(T&& first, U&& second, std::string_view message,
 template <typename T>
 void assert_true(T&& value, std::string_view message,
                  std::source_location location = std::source_location::current()) {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, bool> &&
+                !std::is_volatile_v<std::remove_reference_t<T>>) {
+    if (value) return;
+  }
   scoped_message context{std::string(message), location};
   assert_true(std::forward<T>(value), location);
 }
 template <typename T>
 void assert_false(T&& value, std::string_view message,
                   std::source_location location = std::source_location::current()) {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, bool> &&
+                !std::is_volatile_v<std::remove_reference_t<T>>) {
+    if (!value) return;
+  }
   scoped_message context{std::string(message), location};
   assert_false(std::forward<T>(value), location);
 }

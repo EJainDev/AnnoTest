@@ -80,15 +80,21 @@ void expect_not_equal(auto expected, auto actual,
 
 void expect_true(auto value, const std::source_location& loc = std::source_location::current()) {
   if (!value) {
-    add_failure_expect(
-        diagnostic_format("Expectation failed: expected true, got false for {}", value), loc);
+    if constexpr (std::same_as<decltype(value), bool>)
+      add_failure_expect("Expectation failed: expected true, got false for false", loc);
+    else
+      add_failure_expect(
+          diagnostic_format("Expectation failed: expected true, got false for {}", value), loc);
   }
 }
 
 void expect_false(auto value, const std::source_location& loc = std::source_location::current()) {
   if (value) {
-    add_failure_expect(
-        diagnostic_format("Expectation failed: expected false, got true for {}", value), loc);
+    if constexpr (std::same_as<decltype(value), bool>)
+      add_failure_expect("Expectation failed: expected false, got true for true", loc);
+    else
+      add_failure_expect(
+          diagnostic_format("Expectation failed: expected false, got true for {}", value), loc);
   }
 }
 
@@ -269,12 +275,20 @@ void expect_contains(T&& first, U&& second, std::string_view message,
 template <typename T>
 void expect_true(T&& value, std::string_view message,
                  std::source_location location = std::source_location::current()) {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, bool> &&
+                !std::is_volatile_v<std::remove_reference_t<T>>) {
+    if (value) return;
+  }
   scoped_message context{std::string(message), location};
   expect_true(std::forward<T>(value), location);
 }
 template <typename T>
 void expect_false(T&& value, std::string_view message,
                   std::source_location location = std::source_location::current()) {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, bool> &&
+                !std::is_volatile_v<std::remove_reference_t<T>>) {
+    if (!value) return;
+  }
   scoped_message context{std::string(message), location};
   expect_false(std::forward<T>(value), location);
 }
